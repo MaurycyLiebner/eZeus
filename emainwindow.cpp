@@ -47,7 +47,7 @@ bool eMainWindow::initialize(const eSettings& settings) {
     const auto window = SDL_CreateWindow("eZeus",
                                          SDL_WINDOWPOS_UNDEFINED,
                                          SDL_WINDOWPOS_UNDEFINED,
-                                         w, h, SDL_WINDOW_SHOWN);
+                                         w, h, SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
 
     if(!window) {
         printf("Window could not be created! SDL Error: %s\n",
@@ -68,6 +68,7 @@ bool eMainWindow::initialize(const eSettings& settings) {
     if(mSdlRenderer) SDL_DestroyRenderer(mSdlRenderer);
     mSdlWindow = window;
     mSdlRenderer = renderer;
+    updateRenderScale();
     setResolution(res);
     setFullscreen(settings.fFullscreen);
     mSettings = settings;
@@ -106,6 +107,19 @@ void eMainWindow::setResolution(const eResolution& res) {
     const int w = res.width();
     const int h = res.height();
     SDL_SetWindowSize(mSdlWindow, w, h);
+    updateRenderScale();
+}
+
+void eMainWindow::updateRenderScale() {
+    // On HiDPI displays the window is measured in points while the
+    // drawable is measured in pixels. Keep logical (point) coordinates
+    // for layout and input, but render at native pixel density.
+    if(!mSdlWindow || !mSdlRenderer) return;
+    int ww, wh, rw, rh;
+    SDL_GetWindowSize(mSdlWindow, &ww, &wh);
+    SDL_GetRendererOutputSize(mSdlRenderer, &rw, &rh);
+    if(ww <= 0 || wh <= 0) return;
+    SDL_RenderSetScale(mSdlRenderer, float(rw)/ww, float(rh)/wh);
 }
 
 void eMainWindow::setFullscreen(const bool f) {
@@ -113,6 +127,7 @@ void eMainWindow::setFullscreen(const bool f) {
     mFirstFullscrenSetting = false;
     mSettings.fFullscreen = f;
     SDL_SetWindowFullscreen(mSdlWindow, f ? SDL_WINDOW_FULLSCREEN : 0);
+    updateRenderScale();
 }
 
 void eMainWindow::startGameAction(eGameBoard* const board,
@@ -582,6 +597,7 @@ int eMainWindow::exec() {
                 mQuit = true;
             } else if(e.type == SDL_WINDOWEVENT) {
                 const auto we = e.window.event;
+                if(we == SDL_WINDOWEVENT_SIZE_CHANGED) updateRenderScale();
                 if(we == SDL_WINDOWEVENT_MINIMIZED) {
                     resetRenderTargets = true;
                     while(SDL_WaitEvent(&e)) {

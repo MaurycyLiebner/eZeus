@@ -40,6 +40,7 @@ public:
     SDL_Renderer* renderer() const { return mSdlRenderer; }
 
     void setResolution(const eResolution& res);
+    void updateRenderScale();
     void setFullscreen(const bool f);
 
     void startGameAction(eGameBoard* const board,
