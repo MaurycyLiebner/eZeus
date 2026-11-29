@@ -1,5 +1,7 @@
 #include "emainwindow.h"
 
+#include <cmath>
+
 #include "widgets/emainmenu.h"
 #include "widgets/esettingsmenu.h"
 #include "widgets/egamewidget.h"
@@ -68,7 +70,6 @@ bool eMainWindow::initialize(const eSettings& settings) {
     if(mSdlRenderer) SDL_DestroyRenderer(mSdlRenderer);
     mSdlWindow = window;
     mSdlRenderer = renderer;
-    updateRenderScale();
     setResolution(res);
     setFullscreen(settings.fFullscreen);
     mSettings = settings;
@@ -111,15 +112,29 @@ void eMainWindow::setResolution(const eResolution& res) {
 }
 
 void eMainWindow::updateRenderScale() {
-    // On HiDPI displays the window is measured in points while the
-    // drawable is measured in pixels. Keep logical (point) coordinates
-    // for layout and input, but render at native pixel density.
-    if(!mSdlWindow || !mSdlRenderer) return;
-    int ww, wh, rw, rh;
-    SDL_GetWindowSize(mSdlWindow, &ww, &wh);
-    SDL_GetRendererOutputSize(mSdlRenderer, &rw, &rh);
-    if(ww <= 0 || wh <= 0) return;
-    SDL_RenderSetScale(mSdlRenderer, float(rw)/ww, float(rh)/wh);
+    // The game lays out its UI for the configured resolution, but the OS
+    // may give the window a different size (e.g. clamped to the screen) and
+    // on HiDPI displays the drawable has more pixels than the window has
+    // points. A logical size makes SDL scale the configured resolution to
+    // the real drawable (letterboxed, native pixel density).
+    if(!mSdlRenderer) return;
+    const auto& res = mSettings.fRes;
+    SDL_RenderSetLogicalSize(mSdlRenderer, res.width(), res.height());
+}
+
+void eMainWindow::mouseState(int& x, int& y) const {
+    SDL_GetMouseState(&x, &y);
+    float fx = x;
+    float fy = y;
+    SDL_RenderWindowToLogical(mSdlRenderer, x, y, &fx, &fy);
+    x = std::round(fx);
+    y = std::round(fy);
+}
+
+void eMainWindow::warpMouse(const int x, const int y) {
+    int wx, wy;
+    SDL_RenderLogicalToWindow(mSdlRenderer, x, y, &wx, &wy);
+    SDL_WarpMouseInWindow(mSdlWindow, wx, wy);
 }
 
 void eMainWindow::setFullscreen(const bool f) {
@@ -590,7 +605,7 @@ int eMainWindow::exec() {
 
         while(SDL_PollEvent(&e)) {
             int x, y;
-            SDL_GetMouseState(&x, &y);
+            mouseState(x, y);
             const bool shift = mShiftPressed > 0;
             const bool ctrl = mCtrlPressed > 0;
             if(e.type == SDL_QUIT) {
@@ -693,7 +708,7 @@ int eMainWindow::exec() {
                 const int wtt = tooltip.width();
                 const int htt = tooltip.height();
                 int mx, my;
-                SDL_GetMouseState(&mx, &my);
+                mouseState(mx, my);
                 int xtt;
                 int ytt;
                 if(mx > width()/2) {

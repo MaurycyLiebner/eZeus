@@ -41,6 +41,8 @@ public:
 
     void setResolution(const eResolution& res);
     void updateRenderScale();
+    void mouseState(int& x, int& y) const;
+    void warpMouse(const int x, const int y);
     void setFullscreen(const bool f);
 
     void startGameAction(eGameBoard* const board,
