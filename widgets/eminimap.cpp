@@ -344,7 +344,7 @@ void eMiniMap::updateTexture(const eCityId cid, const bool useTexture) {
         }
     }
 
-    SDL_SetRenderTarget(rend, nullptr);
+    eTexture::restoreRenderTarget(rend);
 }
 
 void eMiniMap::viewFraction(const double fx, const double fy) {

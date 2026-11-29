@@ -41,6 +41,7 @@ public:
 
     void setResolution(const eResolution& res);
     void updateRenderScale();
+    void createFrameTarget();
     void mouseState(int& x, int& y) const;
     void warpMouse(const int x, const int y);
     void setFullscreen(const bool f);
@@ -110,6 +111,7 @@ private:
     eWidget* mWidget = nullptr;
     SDL_Window* mSdlWindow = nullptr;
     SDL_Renderer* mSdlRenderer = nullptr;
+    SDL_Texture* mFrameTarget = nullptr;
 };
 
 #endif // EMAINWINDOW_H

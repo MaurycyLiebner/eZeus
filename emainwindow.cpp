@@ -120,6 +120,21 @@ void eMainWindow::updateRenderScale() {
     if(!mSdlRenderer) return;
     const auto& res = mSettings.fRes;
     SDL_RenderSetLogicalSize(mSdlRenderer, res.width(), res.height());
+    createFrameTarget();
+}
+
+void eMainWindow::createFrameTarget() {
+    if(!mSdlRenderer) return;
+    eTexture::setFrameTarget(nullptr);
+    if(mFrameTarget) SDL_DestroyTexture(mFrameTarget);
+    const auto& res = mSettings.fRes;
+    mFrameTarget = SDL_CreateTexture(mSdlRenderer, SDL_PIXELFORMAT_ARGB8888,
+                                     SDL_TEXTUREACCESS_TARGET,
+                                     res.width(), res.height());
+    if(!mFrameTarget) {
+        printf("Unable to create frame target! SDL Error: %s\n",
+               SDL_GetError());
+    }
 }
 
 void eMainWindow::mouseState(int& x, int& y) const {
@@ -600,6 +615,7 @@ int eMainWindow::exec() {
     int c = 0;
     int fpsVal = 0;
     bool resetRenderTargets = false;
+    bool resetFrameTarget = false;
     while(!mQuit) {
         const auto fpsStart = high_resolution_clock::now();
 
@@ -690,9 +706,16 @@ int eMainWindow::exec() {
 
         if(resetRenderTargets) {
             resetRenderTargets = false;
+            resetFrameTarget = true;
             if(mWidget) mWidget->renderTargetsReset();
         }
 
+        if(resetFrameTarget) {
+            resetFrameTarget = false;
+            createFrameTarget();
+        }
+        eTexture::setFrameTarget(mFrameTarget);
+        eTexture::restoreRenderTarget(mSdlRenderer);
         SDL_SetRenderDrawColor(mSdlRenderer, 0x0, 0x0, 0x0, 0xFF);
         SDL_RenderClear(mSdlRenderer);
 
@@ -730,6 +753,12 @@ int eMainWindow::exec() {
             p.drawText(0, 0, std::to_string(fpsVal), eFontColor::dark);
         }
 
+        eTexture::setFrameTarget(nullptr);
+        SDL_SetRenderTarget(mSdlRenderer, nullptr);
+        SDL_SetRenderDrawColor(mSdlRenderer, 0x0, 0x0, 0x0, 0xFF);
+        SDL_RenderClear(mSdlRenderer);
+        if(mFrameTarget) SDL_RenderCopy(mSdlRenderer, mFrameTarget,
+                                        nullptr, nullptr);
         SDL_RenderPresent(mSdlRenderer);
 
         for(const auto& s : mSlots) {

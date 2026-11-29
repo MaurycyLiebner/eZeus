@@ -34,6 +34,7 @@ inline eAlignment operator&(const eAlignment a, const eAlignment b) {
 }
 
 class eTexture {
+    static SDL_Texture* sFrameTarget;
 public:
     eTexture();
     ~eTexture();
@@ -42,6 +43,12 @@ public:
     bool create(SDL_Renderer* const r,
                 const int width, const int height);
     void setAsRenderTarget(SDL_Renderer* const r);
+    // The whole frame is drawn to an offscreen target at the logical
+    // resolution and scaled once at the end (avoids tile seams).
+    // Code that renders into temporary textures must go back to this
+    // target, not to the screen.
+    static void setFrameTarget(SDL_Texture* const t);
+    static void restoreRenderTarget(SDL_Renderer* const r);
     bool load(SDL_Renderer* const r,
               const std::string& path);
     bool load(SDL_Renderer* const r,

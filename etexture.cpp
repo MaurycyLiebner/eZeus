@@ -27,6 +27,16 @@ bool eTexture::create(SDL_Renderer* const r,
     return true;
 }
 
+SDL_Texture* eTexture::sFrameTarget = nullptr;
+
+void eTexture::setFrameTarget(SDL_Texture* const t) {
+    sFrameTarget = t;
+}
+
+void eTexture::restoreRenderTarget(SDL_Renderer* const r) {
+    SDL_SetRenderTarget(r, sFrameTarget);
+}
+
 void eTexture::setAsRenderTarget(SDL_Renderer* const r) {
     SDL_SetRenderTarget(r, mTex);
 }
@@ -197,7 +207,7 @@ bool eTexture::loadText(SDL_Renderer* const r,
                     }
                 }
 
-                SDL_SetRenderTarget(r, nullptr);
+                restoreRenderTarget(r);
             }
 
             return true;
@@ -258,7 +268,7 @@ bool eTexture::loadText(SDL_Renderer* const r,
         SDL_DestroyTexture(tex2);
         SDL_DestroyTexture(tex1);
 
-        SDL_SetRenderTarget(r, nullptr);
+        restoreRenderTarget(r);
     }
     return true;
 }
