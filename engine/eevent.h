@@ -410,7 +410,9 @@ enum class eEvent {
     wageIncrease,
     wageDecrease,
 
-    areaCutOff
+    areaCutOff,
+
+    invasionBribedMonument
 };
 
 #endif // EEVENT_H
