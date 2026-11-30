@@ -143,6 +143,9 @@ eLookForEnemyState eFightingAction::lookForEnemy(const int by) {
     const int tx = ct->x();
     const int ty = ct->y();
     const auto tid = c->teamId();
+    const auto isWolfTarget = [soldier = c->isSoldier()](const eCharacterType type) {
+        return soldier && type == eCharacterType::wolf;
+    };
 
     if(mAttack) {
         const auto at = c->actionType();
@@ -237,7 +240,7 @@ eLookForEnemyState eFightingAction::lookForEnemy(const int by) {
                 const vec2d posdif = ccpos - cpos;
                 const double dist = posdif.length();
                 if(dist > 1.) continue;
-                if(!cc->isSoldier()) {
+                if(!cc->isSoldier() && !isWolfTarget(cctype)) {
                     if(cc->isImmortal()) {
                         thirdOption = cc;
                     } else if(cctype == eCharacterType::enemyBoat ||
@@ -278,7 +281,7 @@ eLookForEnemyState eFightingAction::lookForEnemy(const int by) {
                         const auto cctid = cc->teamId();
                         if(!eTeamIdHelpers::isEnemy(cctid, tid)) continue;
                         if(cc->dead()) continue;
-                        if(!cc->isSoldier()) {
+                        if(!cc->isSoldier() && !isWolfTarget(cctype)) {
                             if(cc->isImmortal()) {
                                 thirdOption = cc;
                             } else if(cctype == eCharacterType::enemyBoat ||
@@ -322,7 +325,7 @@ eLookForEnemyState eFightingAction::lookForEnemy(const int by) {
                     if(!t) continue;
                     const auto& chars = t->characters();
                     for(const auto& cc : chars) {
-                        if(!cc->isFighter()) continue;
+                        if(!cc->isFighter() && !isWolfTarget(cc->type())) continue;
                         const auto cctid = cc->teamId();
                         if(!eTeamIdHelpers::isEnemy(cctid, tid)) continue;
                         if(cc->dead()) continue;
