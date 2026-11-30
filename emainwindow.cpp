@@ -109,12 +109,35 @@ void eMainWindow::addSlot(const eSlot& slot) {
 }
 
 void eMainWindow::setResolution(const eResolution& res) {
-    if(mSettings.fRes == res && !mFirstFullscrenSetting) return;
+    if(mSettings.fRes == res && !mFirstResolutionSetting) return;
     mFirstResolutionSetting = false;
     mSettings.fRes = res;
-    const int w = res.width();
+    if(!mSettings.fFullscreen) {
+        SDL_SetWindowSize(mSdlWindow, res.width(), res.height());
+    }
+    updateEffectiveResolution();
+}
+
+eResolution eMainWindow::effectiveResolution() const {
+    const auto& res = mSettings.fRes;
+    if(!mSettings.fFullscreen || !mSdlWindow) return res;
+    int displayId = SDL_GetWindowDisplayIndex(mSdlWindow);
+    if(displayId < 0) displayId = 0;
+    SDL_DisplayMode dm;
+    if(SDL_GetDesktopDisplayMode(displayId, &dm) != 0 ||
+       dm.w <= 0 || dm.h <= 0) {
+        return res;
+    }
     const int h = res.height();
-    SDL_SetWindowSize(mSdlWindow, w, h);
+    const double aspect = double(dm.w)/dm.h;
+    // narrower than 4:3 would break the side menu layout; letterbox instead
+    int w = std::lround(h*std::max(aspect, 4./3.));
+    w -= w % 2;
+    return eResolution(w, h);
+}
+
+void eMainWindow::updateEffectiveResolution() {
+    mRes = effectiveResolution();
     updateRenderScale();
 }
 
@@ -125,7 +148,7 @@ void eMainWindow::updateRenderScale() {
     // points. A logical size makes SDL scale the configured resolution to
     // the real drawable (letterboxed, native pixel density).
     if(!mSdlRenderer) return;
-    const auto& res = mSettings.fRes;
+    const auto& res = mRes;
     SDL_RenderSetLogicalSize(mSdlRenderer, res.width(), res.height());
     createFrameTarget();
 }
@@ -134,7 +157,7 @@ void eMainWindow::createFrameTarget() {
     if(!mSdlRenderer) return;
     eTexture::setFrameTarget(nullptr);
     if(mFrameTarget) SDL_DestroyTexture(mFrameTarget);
-    const auto& res = mSettings.fRes;
+    const auto& res = mRes;
     mFrameTarget = SDL_CreateTexture(mSdlRenderer, SDL_PIXELFORMAT_ARGB8888,
                                      SDL_TEXTUREACCESS_TARGET,
                                      res.width(), res.height());
@@ -163,8 +186,14 @@ void eMainWindow::setFullscreen(const bool f) {
     if(mSettings.fFullscreen == f && !mFirstFullscrenSetting) return;
     mFirstFullscrenSetting = false;
     mSettings.fFullscreen = f;
-    SDL_SetWindowFullscreen(mSdlWindow, f ? SDL_WINDOW_FULLSCREEN : 0);
-    updateRenderScale();
+    // desktop fullscreen keeps the native display mode; the game is scaled
+    // to it with a matching aspect ratio (see effectiveResolution())
+    SDL_SetWindowFullscreen(mSdlWindow, f ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    if(!f) {
+        const auto& res = mSettings.fRes;
+        SDL_SetWindowSize(mSdlWindow, res.width(), res.height());
+    }
+    updateEffectiveResolution();
 }
 
 void eMainWindow::applyMotionSettings() {
@@ -454,11 +483,16 @@ void eMainWindow::showMainMenu() {
 }
 
 void eMainWindow::showSettingsMenu() {
+    showSettingsMenu(mSettings);
+}
+
+void eMainWindow::showSettingsMenu(const eSettings& pending) {
     const auto esm = new eSettingsMenu(mSettings, this);
+    esm->setPendingSettings(pending);
     esm->resize(width(), height());
 
     const auto applyA = [this](const eSettings& settings) {
-        const bool loadNeeded = settings.fRes != mSettings.fRes;
+        const auto oldRes = mRes;
         setResolution(settings.fRes);
         setFullscreen(settings.fFullscreen);
         mSettings = settings;
@@ -471,11 +505,21 @@ void eMainWindow::showSettingsMenu() {
             mSettings.fSmallTextures = true;
         }
         eGameTextures::setSettings(mSettings);
+        const bool loadNeeded = mRes != oldRes;
         if(loadNeeded) showMenuLoading();
         else showMainMenu();
     };
-    const auto fullscrennA = [this](const bool f) {
+    const auto fullscrennA = [this, esm](const bool f) {
+        const auto oldRes = mRes;
         setFullscreen(f);
+        if(mRes != oldRes) {
+            // the effective width changed; lay the menu out again,
+            // keeping the not yet applied choices
+            const auto pending = esm->pendingSettings();
+            addSlot([this, pending]() {
+                showSettingsMenu(pending);
+            });
+        }
     };
     esm->initialize(applyA, fullscrennA);
     setWidget(esm);

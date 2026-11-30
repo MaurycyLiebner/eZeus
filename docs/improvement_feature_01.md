@@ -391,3 +391,7 @@ Odstępstwa od planu:
 
 - Kamera trzyma `int mDX/mDY` plus ułamkową resztę (`mCamFracX/Y`) zamiast osobnego `double mCamX/Y`. Mniejszy diff, wszystkie istniejące `setDX/setDY` działają bez zmian.
 - Snapshot pozycji jest robiony w każdym kroku logiki, także w pauzie (wtedy `prev == cur`).
+
+Dodatkowo (poza zakresem planu, po testach na monitorze 21:9):
+
+- Pełny ekran używa `SDL_WINDOW_FULLSCREEN_DESKTOP` i **dynamicznej szerokości**: `eMainWindow::resolution()` zwraca rozdzielczość efektywną. W oknie to rozdzielczość z ustawień, a w pełnym ekranie wysokość z ustawień (skala UI) i szerokość dopasowana do proporcji monitora (min. 4:3). Dzięki temu obraz zawsze wypełnia cały ekran. W `settings.txt` zapisywana jest nadal rozdzielczość wybrana przez gracza. Przełączenie pełnego ekranu w menu ustawień przebudowuje menu z niezatwierdzonymi zmianami.

@@ -23,6 +23,10 @@ public:
     void initialize(const eApplyAction& settingsA,
                     const eFullscreenA& fullscreenA);
 
+    // call before initialize()
+    void setPendingSettings(const eSettings& s) { mSettings = s; }
+    const eSettings& pendingSettings() const { return mSettings; }
+
 private:
     const eSettings mIniSettings;
     eSettings mSettings;

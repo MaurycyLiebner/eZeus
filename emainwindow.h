@@ -35,12 +35,17 @@ public:
 
     int width() const { return resolution().width(); }
     int height() const { return resolution().height(); }
-    const eResolution& resolution() const { return mSettings.fRes; }
+    // Effective UI resolution. Equals the configured one in windowed mode;
+    // in fullscreen the width follows the display aspect ratio, so the game
+    // always fills the whole screen (height, i.e. UI scale, stays as set).
+    const eResolution& resolution() const { return mRes; }
     SDL_Window* window() const { return mSdlWindow; }
     SDL_Renderer* renderer() const { return mSdlRenderer; }
 
     void setResolution(const eResolution& res);
     void updateRenderScale();
+    void updateEffectiveResolution();
+    eResolution effectiveResolution() const;
     void createFrameTarget();
     void mouseState(int& x, int& y) const;
     void warpMouse(const int x, const int y);
@@ -64,6 +69,7 @@ public:
     void showMenuLoading();
     void showMainMenu();
     void showSettingsMenu();
+    void showSettingsMenu(const eSettings& pending);
     void showChooseGameMenu();
     void showChooseGameEditMenu();
     void showGame(const stdsptr<eCampaign>& c,
@@ -92,6 +98,7 @@ private:
     void clearWidgets();
 
     eSettings mSettings;
+    eResolution mRes{1280, 720};
 
     std::string mLeader;
 
