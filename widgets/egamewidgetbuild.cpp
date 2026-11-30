@@ -216,6 +216,7 @@ std::vector<eTile*> eGameWidget::agoraBuildPlaceIter(
         eTile* const tile, const bool grand,
         eAgoraOrientation& bt, const eCityId cid,
         const ePlayerId pid) const {
+    bt = eAgoraOrientation::bottomRight;
     if(!tile) return {};
     {
         const int xMin = tile->x() - 2;
@@ -228,7 +229,6 @@ std::vector<eTile*> eGameWidget::agoraBuildPlaceIter(
                 if(!t) continue;
                 const auto r = agoraBuildPlaceBR(t, cid, pid);
                 if(r.empty()) continue;
-                bt = eAgoraOrientation::bottomRight;
                 if(grand) {
                     const auto rr = agoraBuildPlaceTL(t, cid, pid);
                     if(rr.empty()) continue;
@@ -255,7 +255,6 @@ std::vector<eTile*> eGameWidget::agoraBuildPlaceIter(
                 if(r.empty()) continue;
 
                 if(grand) {
-                    bt = eAgoraOrientation::bottomRight;
                     const auto rr = agoraBuildPlaceBR(t, cid, pid);
                     if(rr.empty()) continue;
                     std::vector<eTile*> rrr;
