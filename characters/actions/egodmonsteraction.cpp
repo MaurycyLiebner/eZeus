@@ -301,69 +301,45 @@ void eGodMonsterAction::spawnTimedMissiles(
 
 bool eGodMonsterAction::lookForGodAttack(const int dtime, int& time,
                                          const int freq, const int range) {
-    const auto c = character();
-    const auto cType = c->type();
-    const auto cat = c->actionType();
-    bool isGod = false;
-    eGod::sCharacterToGodType(cType, &isGod);
-    if(!isGod) return false;
-    const bool walking = cat == eCharacterActionType::walk;
-    if(!walking) return false;
-    auto& brd = c->getBoard();
-    const auto ct = c->tile();
+    const auto god = dynamic_cast<eGod*>(character());
+    if(!god || god->actionType() != eCharacterActionType::walk) return false;
+    const auto ct = god->tile();
     if(!ct) return false;
-    const int tx = ct->x();
-    const int ty = ct->y();
-
     time += dtime;
-    if(time > freq) {
-        time -= freq;
-        eGod* otherGod = nullptr;
-        for(int i = -range; i <= range && !otherGod; i++) {
-            for(int j = -range; j <= range; j++) {
-                const int ttx = tx + i;
-                const int tty = ty + j;
-                const auto t = brd.tile(ttx, tty);
-                if(!t) continue;
-                const auto& chars = t->characters();
-                for(const auto& ch : chars) {
-                    if(const auto god = dynamic_cast<eGod*>(ch.get())) {
-                        const auto att = god->attitude();
-                        const auto at = god->actionType();
-                        if(at != eCharacterActionType::walk) {
-                            continue;
-                        }
-                        if(att == eGodAttitude::friendly ||
-                           att == eGodAttitude::worshipped) {
-                            otherGod = god;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
+    if(time <= freq) return false;
+    time -= freq;
 
-        if(otherGod) {
-            const auto aa = otherGod->action();
-            if(const auto otherAction = dynamic_cast<eGodMonsterAction*>(aa)) {
-                const auto thisGod = static_cast<eGod*>(c);
-                const stdptr<eGod> g1ptr(thisGod);
-                const stdptr<eGodMonsterAction> g1Aptr(this);
-                const stdptr<eGod> g2ptr(otherGod);
-                const stdptr<eGodMonsterAction> g2Aptr(otherAction);
-                const auto g1t = g1ptr->type();
-                const auto g2t = g2ptr->type();
-                const auto wt = eGod::sFightWinner(g1t, g2t);
-                const auto lt = g1t == wt ? g2t : g1t;
-                const auto winnerA = g1t == wt ? g1Aptr : g2Aptr;
-                const auto loserA = g1t == wt ? g2Aptr : g1Aptr;
-                auto& board = thisGod->getBoard();
-                const auto finishA = std::make_shared<eGAA_fightFinish>(
-                                         board, winnerA, loserA, wt, lt);
+    auto& brd = god->getBoard();
+    const bool hostile = god->attitude() == eGodAttitude::hostile;
+    for(int i = -range; i <= range; i++) {
+        for(int j = -range; j <= range; j++) {
+            const auto t = brd.tile(ct->x() + i, ct->y() + j);
+            if(!t) continue;
+            for(const auto& ch : t->characters()) {
+                const auto other = dynamic_cast<eGod*>(ch.get());
+                if(!other ||
+                   other->actionType() != eCharacterActionType::walk ||
+                   other->onCityId() != god->onCityId()) continue;
+                const bool otherHostile = other->attitude() == eGodAttitude::hostile;
+                if(otherHostile == hostile) continue;
+                const auto otherAction =
+                    dynamic_cast<eGodMonsterAction*>(other->action());
+                if(!otherAction) continue;
+
+                const auto invader = hostile ? god->type() : other->type();
+                const auto defender = hostile ? other->type() : god->type();
+                const auto winner = eGod::sFightWinner(invader, defender);
+                const bool invaderWins = winner == invader;
+                const auto loser = invaderWins ? defender : invader;
+                const bool thisWins = hostile == invaderWins;
+                const auto finish = std::make_shared<eGAA_fightFinish>(
+                    brd, thisWins ? this : otherAction,
+                    thisWins ? otherAction : this, winner, loser);
                 pauseAction();
-                fightGod(otherGod, finishA);
+                fightGod(other, finish);
                 otherAction->pauseAction();
-                otherAction->fightGod(thisGod, finishA);
+                otherAction->fightGod(god, finish);
+                return true;
             }
         }
     }

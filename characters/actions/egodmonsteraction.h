@@ -164,6 +164,8 @@ public:
 
     void playAppearSound();
     void playDisappearSound();
+protected:
+    bool hasPausedAction() const { return !mPausedActions.empty(); }
 private:
     void hermesRun(const bool appear);
 
