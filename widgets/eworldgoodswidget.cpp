@@ -19,8 +19,8 @@ void eTradeTypesWidget::initialize() {
     setType(eFrameType::inner);
 }
 
-void eTradeTypesWidget::setTrade(const ePlayerId pid,
-                                 const std::vector<eResourceTrade>& trade) {
+bool eTradeTypesWidget::setTrade(const ePlayerId pid,
+                                const std::vector<eResourceTrade>& trade) {
     const auto uiScale = resolution().uiScale();
     int iRes;
     int mult;
@@ -28,12 +28,12 @@ void eTradeTypesWidget::setTrade(const ePlayerId pid,
 
     const int h = mult*12;
 
-    const int n = trade.size();
-    setHeight(n*h);
-
-    removeChildren();
+    while(!children().empty()) {
+        children().back()->deleteLater();
+    }
     int i = 0;
     for(const auto& t : trade) {
+        if(t.fMax <= 0) continue;
         const auto w = new eWidget(window());
         w->setHeight(h);
         w->setX(h/2);
@@ -69,6 +69,8 @@ void eTradeTypesWidget::setTrade(const ePlayerId pid,
         w->setY(i*h);
         i++;
     }
+    setHeight(i*h);
+    return i > 0;
 }
 
 void eWorldTradeWidget::initialize(const std::string& name) {
@@ -102,14 +104,11 @@ void eWorldTradeWidget::setName(const std::string &name) {
     mNameLabel->align(eAlignment::top | eAlignment::hcenter);
 }
 
-void eWorldTradeWidget::setTrade(const ePlayerId pid,
-                                 std::vector<eResourceTrade>* const trade) {
-    mTrade = trade;
-    const int oh = height();
-    mTradeTypesWidget->setTrade(pid, trade ? *trade : std::vector<eResourceTrade>{});
+bool eWorldTradeWidget::setTrade(const ePlayerId pid,
+                                const std::vector<eResourceTrade>& trade) {
+    const bool hasTrade = mTradeTypesWidget->setTrade(pid, trade);
     fitContent();
-    const int nh = height();
-    setY(y() + oh - nh);
+    return hasTrade;
 }
 
 void eWorldGoodsWidget::initialize() {
@@ -151,17 +150,15 @@ void eWorldGoodsWidget::initialize() {
 }
 
 void eWorldGoodsWidget::setCity(const stdsptr<eWorldCity>& c) {
-    const auto buys = c ? &c->buys() : nullptr;
-    const auto sells = c ? &c->sells() : nullptr;
-    const bool cc = c && c->isCurrentCity();
-    mBuysWidget->setTrade(mPid, buys);
-    mSellsWidget->setTrade(mPid, sells);
-    const bool neb = buys && !buys->empty();
-    const bool nes = sells && !sells->empty();
-    mBuysWidget->setVisible(neb && !cc);
-    mSellsWidget->setVisible(nes && !cc);
-    mGoodsLabel->setVisible(c.get() && !cc && (neb || nes));
-    mOrdersButton->setVisible((neb || nes) && !cc);
+    const std::vector<eResourceTrade> empty;
+    const bool currentCity = c && c->isCurrentCity();
+    const bool hasBuys = mBuysWidget->setTrade(mPid, c ? c->buys() : empty);
+    const bool hasSells = mSellsWidget->setTrade(mPid, c ? c->sells() : empty);
+    mBuysWidget->setVisible(hasBuys && !currentCity);
+    mSellsWidget->setVisible(hasSells && !currentCity);
+    const bool showGoods = (hasBuys || hasSells) && !currentCity;
+    mGoodsLabel->setVisible(showGoods);
+    mOrdersButton->setVisible(showGoods);
     updateTradeY();
 
     if(c) {
@@ -176,6 +173,7 @@ void eWorldGoodsWidget::setCity(const stdsptr<eWorldCity>& c) {
 }
 
 void eWorldGoodsWidget::updateTradeY() const {
-    mSellsWidget->setY(height() - mSellsWidget->height());
+    const int sellsHeight = mSellsWidget->visible() ? mSellsWidget->height() : 0;
+    mSellsWidget->setY(height() - sellsHeight);
     mBuysWidget->setY(mSellsWidget->y() - mBuysWidget->height());
 }
