@@ -4,6 +4,7 @@
 
 #include "characters/ehorse.h"
 #include "characters/actions/eanimalaction.h"
+#include "engine/egameboard.h"
 
 #include "ehorseranch.h"
 
@@ -43,17 +44,41 @@ std::vector<eOverlay> eHorseRanchEnclosure::getOverlays(
         const eTileSize size) const {
     const auto ct = centerTile();
     if(!ct) return {};
-    const int ctx = ct->x();
-    const int cty = ct->y();
+    const auto& rect = tileRect();
+    const double midX = rect.x + rect.w/2.0;
+    const double midY = rect.y + rect.h/2.0;
+    // Rotate around the enclosure midpoint and keep the existing sprite offset.
+    const double offsetX = midX - ct->x() - 0.5;
+    const double offsetY = midY - ct->y() - 3.5;
+    const auto dir = getBoard().direction();
+
     std::vector<eOverlay> os;
     for(const auto& h : mHorses) {
+        if(!h->tile()) continue;
+        const double dx = h->absX() - midX;
+        const double dy = h->absY() - midY;
+        double x = dx;
+        double y = dy;
+        switch(dir) {
+        case eWorldDirection::N:
+            break;
+        case eWorldDirection::E:
+            x = dy;
+            y = -dx;
+            break;
+        case eWorldDirection::S:
+            x = -dx;
+            y = -dy;
+            break;
+        case eWorldDirection::W:
+            x = -dy;
+            y = dx;
+            break;
+        }
         auto& o = os.emplace_back();
-        o.fTex = h->getNotRotatedTexture(size);
-        const auto t = h->tile();
-        const int tx = t->x();
-        const int ty = t->y();
-        o.fX = tx + h->x() - ctx - 0.5;
-        o.fY = ty + h->y() - cty - 3.5;
+        o.fTex = h->getTexture(size);
+        o.fX = x + offsetX;
+        o.fY = y + offsetY;
     }
     return os;
 }
