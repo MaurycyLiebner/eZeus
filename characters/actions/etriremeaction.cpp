@@ -38,7 +38,8 @@ void eTriremeAction::write(eWriteStream& dst) const {
 void eTriremeAction::goHome() {
     const auto c = character();
 
-    const auto tile = mHome->triremeTile();
+    const auto tile = mHome ? mHome->triremeTile() : nullptr;
+    if(!tile) return;
     const stdptr<eCharacter> cptr(c);
 
     const auto a = e::make_shared<eMoveToAction>(cptr.get());
