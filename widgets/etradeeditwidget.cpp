@@ -28,9 +28,7 @@ public:
         addWidget(mResourceButton);
 
         const auto closeButton = new eCancelButton(window());
-        closeButton->setPressAction([removeAction]() {
-            if(removeAction) removeAction();
-        });
+        closeButton->setPressAction(removeAction);
         addWidget(closeButton);
 
         setTypeAndCount(type, count);
