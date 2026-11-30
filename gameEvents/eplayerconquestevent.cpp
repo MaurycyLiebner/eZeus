@@ -59,12 +59,14 @@ void ePlayerConquestEvent::trigger() {
         const bool unbeatable = mCity->militaryStrength() == 6;
 
         {
-            const double killFrac = std::clamp(0.5*enemyStr/playerStr, 0., 1.);
+            const double killFrac = playerStr ?
+                std::clamp(0.5*enemyStr/playerStr, 0., 1.) : 1.;
             mForces.kill(killFrac);
         }
 
         {
-            const double killFrac = std::clamp(0.5*playerStr/enemyStr, 0., 1.);
+            const double killFrac = enemyStr ?
+                std::clamp(0.5*playerStr/enemyStr, 0., 1.) : 0.;
             mCity->setTroops((1 - killFrac)*enemyStr);
         }
 

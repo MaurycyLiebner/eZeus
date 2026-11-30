@@ -58,6 +58,8 @@ eTile* eTriremeAction::exitPoint() const {
 }
 
 void eTriremeAction::goAbroad() {
+    const auto exit = exitPoint();
+    if(!mHome || !exit) return;
     const auto c = character();
     auto& board = eFightingAction::board();
     const auto trireme = static_cast<eTrireme*>(c);
@@ -79,8 +81,7 @@ void eTriremeAction::goAbroad() {
     setCurrentAction(a);
     c->setActionType(eCharacterActionType::walk);
 
-    const auto exitPoint = eTriremeAction::exitPoint();
-    a->start(exitPoint, eWalkableObject::sCreateDeepWater());
+    a->start(exit, eWalkableObject::sCreateDeepWater());
 }
 
 eTriremeWharf *eTriremeAction::home() const {

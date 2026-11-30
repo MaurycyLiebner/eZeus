@@ -5,6 +5,7 @@
 #include "engine/eevent.h"
 #include "elanguage.h"
 #include "buildings/eheroshall.h"
+#include "buildings/etriremewharf.h"
 #include "characters/actions/eheroaction.h"
 #include "characters/actions/egodworshippedaction.h"
 
@@ -66,6 +67,9 @@ void eArmyReturnEvent::trigger() {
         s->killAll();
         s->setBothCityIds(cid);
         s->backFromAbroad(wait);
+    }
+    for(const auto& wharf : mForces.fTriremes) {
+        if(wharf && !wharf->deleteScheduled()) wharf->triremeCameBack();
     }
 
     for(const auto& a : mForces.fAllies) {

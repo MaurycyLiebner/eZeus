@@ -61,7 +61,7 @@ void eWorldWidget::initialize() {
         for(const auto& s : sells) {
             resources.push_back(s.fType);
         }
-        openEnlistForcesDialog(enlistAction, {mCity}, resources);
+        mBoard->requestForces(enlistAction, resources, {mCity}, false, mCity.get());
     };
     const auto conquerFunc = [this]() {
         const auto ppid = mBoard->personPlayer();
@@ -96,7 +96,9 @@ void eWorldWidget::initialize() {
                 update();
             }
         };
-        openEnlistForcesDialog(enlistAction, {mCity}, {}, reinforcements);
+        const auto navalDestination = mBoard->boardCityWithId(mCity->cityId()) ?
+            nullptr : mCity.get();
+        mBoard->requestForces(enlistAction, {}, {mCity}, reinforcements, navalDestination);
     };
     mWM->initialize(requestFunc, fulfillFunc, giftFunc,
                     raidFunc, conquerFunc);
@@ -202,14 +204,6 @@ void eWorldWidget::setWorldBoard(eWorldBoard* const board) {
 
 void eWorldWidget::update() {
     mWMW->updateWidgets();
-}
-
-void eWorldWidget::openEnlistForcesDialog(
-        const eEnlistAction& a,
-        const std::vector<stdsptr<eWorldCity>>& exclude,
-        const std::vector<eResourceType>& plunderResources,
-        const bool onlySoldiers) {
-    mBoard->requestForces(a, plunderResources, exclude, onlySoldiers);
 }
 
 void eWorldWidget::openRequestDialog() {

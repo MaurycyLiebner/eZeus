@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "buildings/etriremewharf.h"
 #include "engine/egameboard.h"
 #include "enumbers.h"
 
@@ -11,6 +12,11 @@ eEnlistedForces::splitIntoCities() const {
     for(const auto& s : fSoldiers) {
         const auto cid = s->cityId();
         forces[cid].fSoldiers.push_back(s);
+    }
+    for(const auto& wharf : fTriremes) {
+        if(wharf && wharf->abroad()) {
+            forces[wharf->cityId()].fTriremes.push_back(wharf);
+        }
     }
     for(const auto& s : fHeroes) {
         forces[s.first].fHeroes.push_back(s);
@@ -65,6 +71,17 @@ void eEnlistedForces::read(eGameBoard& board,
 
     src >> fAres;
     src >> fAresCity;
+    if(src.formatVersion() >= eFileFormat::triremeExpeditions) {
+        int count;
+        src >> count;
+        for(int i = 0; i < count; ++i) {
+            src.readBuilding(&board, [this](eBuilding* const b) {
+                if(const auto wharf = dynamic_cast<eTriremeWharf*>(b)) {
+                    fTriremes.emplace_back(wharf);
+                }
+            });
+        }
+    }
 }
 
 void eEnlistedForces::write(eWriteStream& dst) const {
@@ -85,11 +102,16 @@ void eEnlistedForces::write(eWriteStream& dst) const {
     }
 
     dst << fAres;
-    dst << fAresCity;
+    dst << (fAres ? fAresCity : eCityId::neutralFriendly);
+    dst << fTriremes.size();
+    for(const auto& wharf : fTriremes) {
+        dst.writeBuilding(wharf.get());
+    }
 }
 
 void eEnlistedForces::clear() {
     fSoldiers.clear();
+    fTriremes.clear();
     fHeroes.clear();
     fAllies.clear();
     fAres = false;
@@ -99,6 +121,7 @@ void eEnlistedForces::add(const eEnlistedForces& o) {
     for(const auto& s : o.fSoldiers) {
         fSoldiers.push_back(s);
     }
+    fTriremes.insert(fTriremes.end(), o.fTriremes.begin(), o.fTriremes.end());
     for(const auto& h : o.fHeroes) {
         fHeroes.push_back(h);
     }
@@ -128,6 +151,9 @@ int eEnlistedForces::strength() const {
     for(const auto& c : fAllies) {
         str += gHelpFrac*c->troops();
     }
+    for(const auto& wharf : fTriremes) {
+        if(wharf && wharf->abroad()) str += eNumbers::sSoldiersPerBanner;
+    }
     str += 8*fHeroes.size();
     if(fAres) str += 8;
     return std::round(str);
@@ -154,6 +180,18 @@ void eEnlistedForces::kill(const double killFrac) const {
                 break;
             }
         }
+    }
+
+    const auto ships = std::count_if(fTriremes.begin(), fTriremes.end(),
+                                     [](const auto& wharf) {
+        return wharf && wharf->abroad();
+    });
+    auto lost = ships ? std::lround(ships*killFrac) : 0;
+    for(const auto& wharf : fTriremes) {
+        if(lost <= 0) break;
+        if(!wharf || !wharf->abroad()) continue;
+        wharf->triremeLost();
+        --lost;
     }
 
     for(const auto& c : fAllies) {

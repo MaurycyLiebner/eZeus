@@ -8,6 +8,7 @@
 #include "echoosebutton.h"
 #include "eframedlabel.h"
 #include "eswitchbutton.h"
+#include "buildings/etriremewharf.h"
 
 enum class eEnlistType {
     horseman, hoplite, navy,
@@ -25,11 +26,13 @@ public:
                     const int id,
                     const std::string& title,
                     const int troops,
-                    const eAction& pressAction) {
+                    const eAction& pressAction,
+                    const bool unavailable) {
         mAbroad = abroad;
+        mUnavailable = unavailable;
         mType = type;
         setNoPadding();
-        if(!abroad) {
+        if(!abroad && !unavailable) {
             setPressAction([this, pressAction]() {
                 const bool s = mSelected;
                 if(pressAction) pressAction();
@@ -120,6 +123,8 @@ public:
         if(abroad) {
             const auto etxt = eLanguage::zeusText(283, 16);
             mEnlistedLabel->setText(etxt);
+        } else if(unavailable) {
+            mEnlistedLabel->setText(eLanguage::zeusText(283, 15));
         } else {
             const auto etxt = eLanguage::zeusText(283, 13);
             mEnlistedLabel->setText(etxt);
@@ -139,20 +144,21 @@ public:
             if(b) l->setYellowFontColor();
             else l->setLightFontColor();
         }
-        mEnlistedLabel->setVisible(b);
+        mEnlistedLabel->setVisible(b || mUnavailable);
     }
 
     bool selected() const { return mSelected; }
     bool abroad() const { return mAbroad; }
 protected:
     void paintEvent(ePainter& p) {
-        if(!mAbroad && hovered()) {
+        if(!mAbroad && !mUnavailable && hovered()) {
             p.drawRect(rect(), {0, 0, 0, 255}, 1);
         }
         eButtonBase::paintEvent(p);
     }
 private:
     bool mAbroad = false;
+    bool mUnavailable = false;
     bool mSelected = false;
     eEnlistType mType;
 
@@ -171,6 +177,7 @@ public:
         std::string fTitle;
         int fTroops;
         eAction fAction;
+        bool fUnavailable = false;
     };
 
     void initialize(const eEnlistedForces& e,
@@ -208,6 +215,26 @@ public:
                     eVectorHelpers::remove(mSelected.fSoldiers, s);
                 } else {
                     mSelected.fSoldiers.push_back(s);
+                }
+                selectionChanged();
+            };
+        }
+
+        int shipId = 0;
+        for(const auto& wharf : e.fTriremes) {
+            if(!wharf) continue;
+            auto& d = data.emplace_back();
+            d.fAbroad = wharf->abroad();
+            d.fUnavailable = !d.fAbroad && !wharf->canDispatchTrireme();
+            d.fType = eEnlistType::navy;
+            d.fTitle = wharf->triremeName() + " " + std::to_string(++shipId);
+            d.fId = -1;
+            d.fTroops = -1;
+            d.fAction = [this, wharf, selectionChanged]() {
+                if(eVectorHelpers::contains(mSelected.fTriremes, wharf)) {
+                    eVectorHelpers::remove(mSelected.fTriremes, wharf);
+                } else {
+                    mSelected.fTriremes.push_back(wharf);
                 }
                 selectionChanged();
             };
@@ -258,7 +285,7 @@ public:
             const auto b = new eEnlistButton(window());
             b->setWidth(width());
             b->initialize(d.fAbroad, d.fType, d.fId,
-                          d.fTitle, d.fTroops, d.fAction);
+                          d.fTitle, d.fTroops, d.fAction, d.fUnavailable);
             addWidget(b);
             mButtons.push_back(b);
         }
@@ -285,6 +312,10 @@ public:
 
     void selectAll() {
         mSelected = mAll;
+        auto& ships = mSelected.fTriremes;
+        ships.erase(std::remove_if(ships.begin(), ships.end(), [](const auto& wharf) {
+            return !wharf || !wharf->canDispatchTrireme();
+        }), ships.end());
         auto& allies = mSelected.fAllies;
         if(!allies.empty()) {
             allies.clear();
@@ -296,8 +327,14 @@ public:
             }
         }
         bool citySelected = false;
+        size_t shipIndex = 0;
         for(const auto b : mButtons) {
             const auto t = b->type();
+            if(t == eEnlistType::navy) {
+                const auto& wharf = mAll.fTriremes[shipIndex++];
+                b->setSelected(b->abroad() || (wharf && wharf->canDispatchTrireme()));
+                continue;
+            }
             const bool isAlly = t == eEnlistType::ally;
             const bool isAbroad = b->abroad();
             if(isAlly && !isAbroad) {
@@ -329,6 +366,9 @@ eEnlistedForces extractCity(const eCityId cid,
         if(t == cid) {
             result.fSoldiers.push_back(s);
         }
+    }
+    for(const auto& wharf : from.fTriremes) {
+        if(wharf && wharf->cityId() == cid) result.fTriremes.push_back(wharf);
     }
     for(const auto& h : from.fHeroes) {
         if(h.first == cid) {
@@ -663,7 +703,11 @@ void eEnlistForcesDialog::initialize(
         dispatchButt->setText(eLanguage::zeusText(283, 21));
         dispatchButt->fitContent();
         const auto dispatchAct = [this, action]() {
-            if(mSelected.fHeroes.empty() && mSelected.fSoldiers.empty()) {
+            auto& ships = mSelected.fTriremes;
+            ships.erase(std::remove_if(ships.begin(), ships.end(), [](const auto& wharf) {
+                return !wharf || !wharf->canDispatchTrireme();
+            }), ships.end());
+            if(mSelected.fHeroes.empty() && mSelected.fSoldiers.empty() && ships.empty()) {
                 const auto msgb = new eFramedLabel(window());
                 msgb->setType(eFrameType::message);
                 msgb->setWrapWidth(width()/2);
@@ -732,7 +776,9 @@ void eEnlistForcesDialog::initialize(
             const int hhhh = hhh/4 - pp;
 
             navy->resize(www, hhhh);
-            navy->initialize(eEnlistedForces(), cids, {}, selectionChanged,
+            eEnlistedForces navalForces;
+            navalForces.fTriremes = enlistable.fTriremes;
+            navy->initialize(navalForces, cids, {}, selectionChanged,
                              eLanguage::zeusText(283, 6), false);
             col2->addWidget(navy);
 
