@@ -2888,8 +2888,6 @@ add_executable(eZeus
     widgets/espinbox.h
     widgets/eswitchbutton.cpp
     widgets/eswitchbutton.h
-    widgets/etabwidget.cpp
-    widgets/etabwidget.h
     widgets/eterraineditmenu.cpp
     widgets/eterraineditmenu.h
     widgets/etextscroller.cpp
