@@ -37,24 +37,35 @@ https://github.com/MacThings/eZeus/releases/tag/Zeus-Binaries
 
 ## How To Build on Linux
 
-Make sure you have **git** installed on your system.
+On Debian or Ubuntu, install the build dependencies.
 
-Clone the eZeus repository:
+```sh
+sudo apt install git g++ make qmake6 libnoise-dev \
+  libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libsdl2-mixer-dev
 ```
+
+Clone the repository, generate a Makefile with qmake, and build the game.
+
+```sh
 git clone --recurse-submodules https://github.com/MaurycyLiebner/eZeus
+cd eZeus
+mkdir -p build
+(cd build && qmake6 ../eZeus.pro)
+make -C build -j4
 ```
 
-You will need to install following packages:
+If `qmake6` is unavailable, use the path to your Qt 6 `qmake` executable.
+For a custom libnoise installation, replace the qmake command above with this
+one. Set `INCLUDEPATH` to the parent directory of `libnoise/`.
 
+```sh
+(cd build && qmake6 ../eZeus.pro \
+  'INCLUDEPATH+=/path/to/include' 'LIBS+=-L/path/to/lib')
 ```
-sudo apt install libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libsdl2-mixer-dev libnoise-dev g++
-```
 
-You will need Qt Creator (qt.io).
-
-Open eZeus.pro in Qt Creator and use it to build eZeus.
-
-Before running eZeus binary make sure to setup all files as specified in **How To Play** section and the release description. Put eZeus binary in (...)/Zeus and Poseidon/eZeus/Bin directory and run it.
+The executable is `build/eZeus`. Set up the game files as described in
+[How To Play](#how-to-play) and the release description, then copy the executable
+to `Zeus and Poseidon/eZeus/Bin` and run it from there.
 
 ## Authors
 
