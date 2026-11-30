@@ -645,16 +645,21 @@ std::vector<int> eCampaign::colonyEpisodesLeft() const {
     return result;
 }
 
-stdsptr<eParentCityEpisode> eCampaign::addParentCityEpisode() {
+stdsptr<eParentCityEpisode> eCampaign::createParentCityEpisode() {
     const auto e = std::make_shared<eParentCityEpisode>();
     e->fBoard = mParentBoard.get();
     e->fWorldBoard = &mWorldBoard;
+    return e;
+}
+
+stdsptr<eParentCityEpisode> eCampaign::addParentCityEpisode() {
+    const auto e = createParentCityEpisode();
     mParentCityEpisodes.push_back(e);
     return e;
 }
 
 stdsptr<eParentCityEpisode> eCampaign::insertParentCityEpisode(const int id) {
-    const auto e = std::make_shared<eParentCityEpisode>();
+    const auto e = createParentCityEpisode();
     mParentCityEpisodes.insert(mParentCityEpisodes.begin() + id, e);
     return e;
 }
