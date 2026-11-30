@@ -490,7 +490,7 @@ void eWorldMapWidget::paintEvent(ePainter& p) {
 
 bool eWorldMapWidget::mousePressEvent(const eMouseEvent& e) {
     if(e.button() == eMouseButton::right) {
-        if(mSelectCityAction) mSelectCityAction(nullptr);
+        if(!mSelectColonyMode && mSelectCityAction) mSelectCityAction(nullptr);
         return true;
     } else {
         return false;
