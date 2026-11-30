@@ -26,6 +26,7 @@ public:
 protected:
     bool nextTurn();
     void setWait(const bool w) { mWait = w; }
+    const eWalkableObject* walkableObject() const { return mTileWalkable.get(); }
 private:
     virtual eCharacterActionState nextTurn(eOrientation& turn) = 0;
     void moveBy(const double inc);

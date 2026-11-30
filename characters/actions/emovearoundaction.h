@@ -25,6 +25,7 @@ public:
     void write(eWriteStream& dst) const override;
 private:
     eCharacterActionState nextTurn(eOrientation& turn) override;
+    eTile* ranchStartTile() const;
 
     int mStartTX;
     int mStartTY;
