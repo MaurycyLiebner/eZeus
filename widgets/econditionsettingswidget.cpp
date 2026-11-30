@@ -7,13 +7,15 @@
 #include "echoosebutton.h"
 #include "emainwindow.h"
 
+#include <utility>
+
 class eConditionTypeButton : public eFramedButton {
 public:
     using eFramedButton::eFramedButton;
 
     using eType = eDistrictReadyCondition::eType;
     using eCondAction = std::function<void(const eType)>;
-    void initialize(const eCondAction& gact);
+    void initialize(eCondAction gact);
 
     eType type() const { return mType; }
     void setType(const eType type);
@@ -21,9 +23,9 @@ private:
     eType mType;
 };
 
-void eConditionTypeButton::initialize(const eCondAction& gact) {
+void eConditionTypeButton::initialize(eCondAction gact) {
     setUnderline(false);
-    setPressAction([this, gact]() {
+    setPressAction([this, gact = std::move(gact)]() {
         const auto choose = new eChooseButton(window());
         std::vector<eType> types;
         std::vector<std::string> names;
