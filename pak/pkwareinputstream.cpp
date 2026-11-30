@@ -179,20 +179,18 @@ uint8_t PKWareInputStream::readByte() {
 }
 
 uint16_t PKWareInputStream::readShort() {
-	if (has_error) return 0;
 	uint8_t data[2];
-	read(data, 2);
+	if (read(data, 2) != 2 || has_error) return 0;
 	return (uint16_t)(data[0] + (data[1] << 8));
 }
 
 uint32_t PKWareInputStream::readInt() {
-	if (has_error) return 0;
 	uint8_t data[4];
+	if (read(data, 4) != 4 || has_error) return 0;
+
 	uint32_t number = 0;
-	
-	read(data, 4);
 	for (int i = 0; i < 4; i++) {
-		number += (data[i] << (i*8));
+		number |= static_cast<uint32_t>(data[i]) << (i*8);
 	}
 	return number;
 }
