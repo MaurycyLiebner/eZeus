@@ -5,8 +5,11 @@
 #include "characters/heroes/ehero.h"
 #include "engine/eworldcity.h"
 
+class eTriremeWharf;
+
 struct eEnlistedForces {
     std::vector<stdsptr<eSoldierBanner>> fSoldiers;
+    std::vector<stdptr<eTriremeWharf>> fTriremes;
     std::vector<std::pair<eCityId, eHeroType>> fHeroes;
     std::vector<stdsptr<eWorldCity>> fAllies;
     bool fAres = false;

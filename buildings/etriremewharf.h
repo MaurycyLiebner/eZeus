@@ -31,9 +31,13 @@ public:
 
     void triremeCameBack();
     void triremeLeaving();
+    void triremeLost() { mAbroad = false; }
     bool abroad() const { return mAbroad; }
     bool hasTrireme() const;
     bool isAtWharf() const;
+    eTrireme* trireme() const;
+    bool canDispatchTrireme() const;
+    std::string triremeName() const;
 
     eTile* triremeTile() const;
 private:
