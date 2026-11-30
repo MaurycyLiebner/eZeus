@@ -2144,6 +2144,14 @@ void eGameWidget::paintEvent(ePainter& p) {
     }
 
     if(mLeftPressed) {
+        const auto drawBuildTile = [&](const eTile& tile,
+                                       const std::shared_ptr<eTexture>& tex) {
+            double rx;
+            double ry;
+            drawXY(tile.x(), tile.y(), rx, ry, 1, 1, tile.altitude());
+            tp.drawTexture(rx, ry, tex, eAlignment::top);
+        };
+
         if(mode == eBuildingMode::vine ||
            mode == eBuildingMode::oliveTree ||
            mode == eBuildingMode::orangeTree) {
@@ -2163,15 +2171,9 @@ void eGameWidget::paintEvent(ePainter& p) {
             }
             for(int x = sMinX; x <= sMaxX; x++) {
                 for(int y = sMinY; y <= sMaxY; y++) {
-                    double rx;
-                    double ry;
-                    const auto t = mBoard->tile(x, y);
-                    if(!t) continue;
-                    if(t->terrain() != eTerrain::fertile) continue;
-                    if(t->underBuilding()) continue;
-                    const int a = t->altitude();
-                    drawXY(x, y, rx, ry, 1, 1, a);
-                    tp.drawTexture(rx, ry, tex, eAlignment::top);
+                    if(!mBoard->canBuild(x, y, 1, 1, mEditorMode,
+                                         mViewedCityId, ppid, true, true)) continue;
+                    drawBuildTile(*mBoard->tile(x, y), tex);
 
                     buildCount++;
                 }
@@ -2192,24 +2194,14 @@ void eGameWidget::paintEvent(ePainter& p) {
             int n = 1;
             for(int x = sMinX; x <= sMaxX; x++) {
                 for(int y = sMinY; y <= sMaxY; y++) {
-                    const auto t = mBoard->tile(x, y);
-                    if(!t) continue;
-                    if(t->underBuilding()) continue;
-                    const auto t2 = mBoard->tile(x, y + 1);
-                    if(!t2) continue;
-                    if(t2->underBuilding()) continue;
-                    if(t2->terrain() != eTerrain::fertile &&
-                       t->terrain() != eTerrain::fertile) continue;
-                    double rx;
-                    double ry;
-                    const int a = t->altitude();
+                    if(!mBoard->canBuild(x, y, 1, 2, mEditorMode,
+                                         mViewedCityId, ppid, true, true)) continue;
                     const bool exccess = n > allowed;
                     if(exccess) {
                         tex->setColorMod(255, 0, 0);
                     }
-                    drawXY(x, y, rx, ry, 1, 1, a);
-                    tp.drawTexture(rx, ry, tex, eAlignment::top);
-                    tp.drawTexture(rx, ry + 1, tex, eAlignment::top);
+                    drawBuildTile(*mBoard->tile(x, y), tex);
+                    drawBuildTile(*mBoard->tile(x, y + 1), tex);
                     y++;
                     n++;
 
@@ -2228,24 +2220,18 @@ void eGameWidget::paintEvent(ePainter& p) {
             int buildH = 0;
 
             const auto& tex = trrTexs.fBuildingBase;
+            const bool flat = mode != eBuildingMode::wall;
             for(int x = sMinX; x <= sMaxX; x++) {
                 for(int y = sMinY; y <= sMaxY; y++) {
-                    double rx;
-                    double ry;
+                    if(!mBoard->canBuild(x, y, 1, 1, mEditorMode,
+                                         mViewedCityId, ppid, false, flat)) continue;
                     const auto t = mBoard->tile(x, y);
-                    if(!t) continue;
-                    const auto terr = t->terrain();
-                    const bool b = static_cast<bool>(terr & eTerrain::buildable);
-                    if(!b) continue;
-                    if(t->underBuilding()) continue;
                     if(mode == eBuildingMode::avenue) {
                         const bool hr = canBuildAvenue(t, mViewedCityId, ppid,
                                                        mEditorMode);
                         if(!hr) continue;
                     }
-                    const int a = t->altitude();
-                    drawXY(x, y, rx, ry, 1, 1, a);
-                    tp.drawTexture(rx, ry, tex, eAlignment::top);
+                    drawBuildTile(*t, tex);
 
                     buildW = 1 + std::max(buildW, std::abs(mHoverTX - t->x()));
                     buildH = 1 + std::max(buildH, std::abs(mHoverTY - t->y()));
@@ -2276,16 +2262,11 @@ void eGameWidget::paintEvent(ePainter& p) {
                                                          mEditorMode,
                                                          mViewedCityId, ppid);
                     if(!cb) continue;
-                    double rx;
-                    double ry;
-                    const auto t = mBoard->tile(x, y);
-                    if(!t) continue;
-                    const int a = t->altitude();
-                    drawXY(x, y, rx, ry, 1, 1, a);
-                    tp.drawTexture(rx, ry, tex, eAlignment::top);
-                    tp.drawTexture(rx + 1, ry, tex, eAlignment::top);
-                    tp.drawTexture(rx, ry + 1, tex, eAlignment::top);
-                    tp.drawTexture(rx + 1, ry + 1, tex, eAlignment::top);
+                    for(int dy = 0; dy < rect.h; dy++) {
+                        for(int dx = 0; dx < rect.w; dx++) {
+                            drawBuildTile(*mBoard->tile(x + dx, y + dy), tex);
+                        }
+                    }
                     rects.emplace_back(rect);
 
                     xs.insert(x);
