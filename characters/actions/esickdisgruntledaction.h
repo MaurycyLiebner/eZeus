@@ -3,12 +3,12 @@
 
 #include "eactionwithcomeback.h"
 
-class eSmallHouse;
+class eHouseBase;
 
 class eSickDisgruntledAction : public eActionWithComeback {
 public:
     eSickDisgruntledAction(eCharacter* const c,
-                           eSmallHouse* const ch);
+                           eHouseBase* const house);
 
     bool decide() override;
 
@@ -19,7 +19,7 @@ protected:
     void goBackDecision(const stdsptr<eWalkableObject>& w =
                             eWalkableObject::sCreateRoadAvenue());
 private:
-    eSmallHouse* mBuilding = nullptr;
+    stdptr<eHouseBase> mHouse;
 
     bool mGoBackNext = false;
 };

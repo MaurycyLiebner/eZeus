@@ -3,9 +3,12 @@
 
 #include "ehousebase.h"
 
+class eEliteCitizen;
+
 class eEliteHousing : public eHouseBase {
 public:
     eEliteHousing(eGameBoard& board, const eCityId cid);
+    ~eEliteHousing() override;
 
     std::shared_ptr<eTexture>
     getTexture(const eTileSize) const override { return nullptr; }
@@ -60,12 +63,16 @@ private:
             const eTileSize size) const;
 
     void updateLevel();
+    void spawnNoble();
 
     int mUpdateLevel = 0;
 
     int mWine = 0;
     int mArms = 0;
     int mHorses = 0;
+
+    stdptr<eEliteCitizen> mPatrollingNoble;
+    int mNobleSpawnTime = 0;
 };
 
 #endif // EELITEHOUSING_H
