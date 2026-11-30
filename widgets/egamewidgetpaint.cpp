@@ -23,6 +23,7 @@
 #include "etilehelper.h"
 #include "emainwindow.h"
 #include "eminimap.h"
+#include "eframeclock.h"
 
 #include "eiteratesquare.h"
 
@@ -313,6 +314,74 @@ void eGameWidget::updateTerrainTextures() {
     });
 }
 
+bool eGameWidget::logicStep() {
+    if(mBoard->duringEarthquake()) {
+        mShakeX = (eRand::rand() % 11) - 5;
+        mShakeY = (eRand::rand() % 11) - 5;
+    } else {
+        mShakeX = 0;
+        mShakeY = 0;
+    }
+
+    mFrame++;
+    mRotateFrame++;
+    bool updateTips = false;
+    for(int i = 0; i < int(mTips.size()); i++) {
+        const auto& tip = mTips[i];
+        if(mFrame > tip.fLastFrame) {
+            tip.fWid->deleteLater();
+            mTips.erase(mTips.begin() + i);
+            updateTips = true;
+            i--;
+        }
+    }
+    if(updateTips) updateTipPositions();
+    mBoard->incFrame();
+
+    // positions before this step, used for smooth movement
+    mBoard->snapshotRenderPositions();
+
+    const bool iterate = mSpeedId == sMaxSpeedId;
+    const int iMax = iterate ? 5 : 1;
+    for(int i = 0; i < iMax; i++) {
+        mBoard->scheduleDataUpdate();
+        mBoard->updateAppealMapIfNeeded();
+        mBoard->handleFinishedTasks();
+        const int nc = children().size() - mTips.size();
+        const bool incTime = !mPaused && !mLocked && !mMsgBox && !mInfoWidget && nc < 6;
+        if(incTime) {
+            const bool lost = mBoard->episodeLost();
+            if(lost) {
+                const auto w = window();
+                w->episodeLost();
+                return false;
+            } else {
+                mTime += mSpeed;
+                mBoard->incTime(mSpeed);
+            }
+        }
+        mBoard->emptyRubbish();
+        if(iterate) mBoard->waitUntilFinished();
+        if(!incTime) break;
+    }
+
+    if(!eFrameClock::smooth()) classicEdgeScroll();
+    return true;
+}
+
+void eGameWidget::classicEdgeScroll() {
+    if(mHoverX == 0) {
+        setDX(mDX + 35);
+    } else if(mHoverX == width() - 1) {
+        setDX(mDX - 35);
+    }
+    if(mHoverY == 0) {
+        setDY(mDY + 35);
+    } else if(mHoverY == height() - 1) {
+        setDY(mDY - 35);
+    }
+}
+
 void eGameWidget::paintEvent(ePainter& p) {
     if(mUpdateViewedTileScheduled) {
         mUpdateViewedTileScheduled = false;
@@ -333,11 +402,6 @@ void eGameWidget::paintEvent(ePainter& p) {
             }
             mGm->viewedCityChanged();
         }
-    }
-    if(mBoard->duringEarthquake()) {
-        mDX += (eRand::rand() % 11) - 5;
-        mDY += (eRand::rand() % 11) - 5;
-        clampViewBox();
     }
     {
         const auto& ss = mBoard->selectedSoldiers();
@@ -365,55 +429,42 @@ void eGameWidget::paintEvent(ePainter& p) {
             setPatrolBuilding(nullptr);
         }
     }
-    mFrame++;
-    mRotateFrame++;
-    bool updateTips = false;
-    for(int i = 0; i < int(mTips.size()); i++) {
-        const auto& tip = mTips[i];
-        if(mFrame > tip.fLastFrame) {
-            tip.fWid->deleteLater();
-            mTips.erase(mTips.begin() + i);
-            updateTips = true;
-            i--;
-        }
+    const int logicSteps = eFrameClock::logicSteps();
+    for(int i = 0; i < logicSteps; i++) {
+        if(!logicStep()) return;
     }
-    if(updateTips) updateTipPositions();
-    mBoard->incFrame();
-
-    const bool iterate = mSpeedId == sMaxSpeedId;
-    const int iMax = iterate ? 5 : 1;
-    for(int i = 0; i < iMax; i++) {
-        mBoard->scheduleDataUpdate();
-        mBoard->updateAppealMapIfNeeded();
-        mBoard->handleFinishedTasks();
-        const int nc = children().size() - mTips.size();
-        const bool incTime = !mPaused && !mLocked && !mMsgBox && !mInfoWidget && nc < 6;
-        if(incTime) {
-            const bool lost = mBoard->episodeLost();
-            if(lost) {
-                const auto w = window();
-                w->episodeLost();
-                return;
-            } else {
-                mTime += mSpeed;
-                mBoard->incTime(mSpeed);
-            }
-        }
-        mBoard->emptyRubbish();
-        if(iterate) mBoard->waitUntilFinished();
-        if(!incTime) break;
+    if(eFrameClock::smooth()) {
+        updateCamera(eFrameClock::frameDtMs());
     }
 
-    if(mHoverX == 0) {
-        setDX(mDX + 35);
-    } else if(mHoverX == width() - 1) {
-        setDX(mDX - 35);
-    }
-    if(mHoverY == 0) {
-        setDY(mDY + 35);
-    } else if(mHoverY == height() - 1) {
-        setDY(mDY - 35);
-    }
+    // earthquake shake is a render-only offset, restored when painting ends
+    struct eShakeGuard {
+        eShakeGuard(int& dx, int& dy, const int sx, const int sy) :
+            fDX(dx), fDY(dy), fSX(sx), fSY(sy) {
+            fDX += fSX;
+            fDY += fSY;
+        }
+        ~eShakeGuard() {
+            fDX -= fSX;
+            fDY -= fSY;
+        }
+        int& fDX;
+        int& fDY;
+        const int fSX;
+        const int fSY;
+    };
+    const eShakeGuard shakeGuard(mDX, mDY, mShakeX, mShakeY);
+
+    // smooth movement: interpolation between the last two logic steps
+    const int renderSnapId = mBoard->renderSnapshotId();
+    const double renderAlpha = eFrameClock::smooth() ?
+                                   eFrameClock::alpha() : 1.;
+    const int stepIterations = mSpeedId == sMaxSpeedId ? 5 : 1;
+    const double byPerStep = mSpeed*stepIterations;
+    // at high game speeds characters move several tiles per step and
+    // linear interpolation would cut corners, so draw them as they are
+    const double charAlpha = mSpeedId <= 2 ? renderAlpha : 1.;
+
     eGameBoardRegisterLock lock(*mBoard);
 
     p.setFont(eFonts::defaultFont(resolution()));
@@ -1245,8 +1296,17 @@ void eGameWidget::paintEvent(ePainter& p) {
                     const bool v = eViewModeHelpers::characterVisible(
                                        mViewMode, ct);
                     if(!v) continue;
-                    const double cx = c->x();
-                    const double cy = c->y();
+                    double cax;
+                    double cay;
+                    c->renderAbsPos(charAlpha, renderSnapId, byPerStep,
+                                    cax, cay);
+                    // relative to the current tile; with interpolation it
+                    // can be slightly outside of [0, 1]
+                    const double cx = cax - tx;
+                    const double cy = cay - ty;
+                    // for the altitude blending below
+                    const double acx = std::clamp(cx, 0., 1.);
+                    const double acy = std::clamp(cy, 0., 1.);
                     double x;
                     double y;
                     if(dir == eWorldDirection::N) {
@@ -1272,49 +1332,49 @@ void eGameWidget::paintEvent(ePainter& p) {
                         const auto bl = tile->bottomLeftRotated<eTile>(dir);
                         const auto br = tile->bottomRightRotated<eTile>(dir);
                         if(tl && tl->characterDoubleAltitude() > da) {
-                            const double mult = 1 - cx;
+                            const double mult = 1 - acx;
                             const int tla = tl->characterDoubleAltitude();
                             const double fa = mult*(tla - da)*0.5;
                             x -= fa;
                             y -= fa;
                         } else if(tr && tr->characterDoubleAltitude() > da) {
-                            const double mult = 1 - cy;
+                            const double mult = 1 - acy;
                             const int tra = tr->characterDoubleAltitude();
                             const double fa = mult*(tra - da)*0.5;
                             x -= fa;
                             y -= fa;
                         } else if(bl && bl->characterDoubleAltitude() > da) {
-                            const double mult = cy;
+                            const double mult = acy;
                             const int bla = bl->characterDoubleAltitude();
                             const double fa = mult*(bla - da)*0.5;
                             x -= fa;
                             y -= fa;
                         } else if(br && br->characterDoubleAltitude() > da) {
-                            const double mult = cx;
+                            const double mult = acx;
                             const int bra = br->characterDoubleAltitude();
                             const double fa = mult*(bra - da)*0.5;
                             x -= fa;
                             y -= fa;
                         } else if(t && t->characterDoubleAltitude() > da) {
-                            const double mult = (1 - cx)*(1 - cy);
+                            const double mult = (1 - acx)*(1 - acy);
                             const int ta = t->characterDoubleAltitude();
                             const double fa = mult*(ta - da)*0.5;
                             x -= fa;
                             y -= fa;
                         } else if(l && l->characterDoubleAltitude() > da) {
-                            const double mult = (1 - cx)*cy;
+                            const double mult = (1 - acx)*acy;
                             const int la = l->characterDoubleAltitude();
                             const double fa = mult*(la - da)*0.5;
                             x -= fa;
                             y -= fa;
                         } else if(r && r->characterDoubleAltitude() > da) {
-                            const double mult = cx*(1 - cy);
+                            const double mult = acx*(1 - acy);
                             const int ra = r->characterDoubleAltitude();
                             const double fa = mult*(ra - da)*0.5;
                             x -= fa;
                             y -= fa;
                         } else if(b && b->characterDoubleAltitude() > da) {
-                            const double mult = cx*cy;
+                            const double mult = acx*acy;
                             const int ba = b->characterDoubleAltitude();
                             const double fa = mult*(ba - da)*0.5;
                             x -= fa;
@@ -1471,9 +1531,13 @@ void eGameWidget::paintEvent(ePainter& p) {
                                     type == eMissileType::lava ||
                                     type == eMissileType::dust;
                 if(isWave) continue;
-                const double h = m->height();
-                const double mx = m->x();
-                const double my = m->y();
+                double mgx;
+                double mgy;
+                double h;
+                m->renderPos(renderAlpha, renderSnapId, byPerStep,
+                             mgx, mgy, h);
+                const double mx = mgx - tx;
+                const double my = mgy - ty;
                 double x;
                 double y;
                 if(dir == eWorldDirection::N) {

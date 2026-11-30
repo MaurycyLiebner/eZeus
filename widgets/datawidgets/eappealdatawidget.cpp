@@ -80,7 +80,7 @@ public:
             const int ts = mTiles.size();
             if(mId >= ts) mId = 0;
             const auto tile = mTiles[mId];
-            gw->viewTile(tile);
+            gw->viewTile(tile, true);
             mId++;
         });
     }

@@ -1,4 +1,5 @@
 #include "emissile.h"
+#include <cmath>
 
 #include "engine/egameboard.h"
 #include "engine/etile.h"
@@ -65,6 +66,31 @@ double eMissile::globalX() const {
 
 double eMissile::globalY() const {
     return mPath.pos().fY;
+}
+
+void eMissile::snapshotRenderPos(const int snapshotId) {
+    mPrevGX = globalX();
+    mPrevGY = globalY();
+    mPrevH = height();
+    mPrevSnapshotId = snapshotId;
+}
+
+void eMissile::renderPos(const double alpha, const int snapshotId,
+                         const double byPerStep,
+                         double& gx, double& gy, double& h) const {
+    gx = globalX();
+    gy = globalY();
+    h = height();
+    if(mPrevSnapshotId != snapshotId) return;
+    if(alpha >= 1.) return;
+    const double dx = gx - mPrevGX;
+    const double dy = gy - mPrevGY;
+    // eMissile::incTime progresses by 0.025*speed*by per step
+    const double maxDist = 1. + 2.*0.025*std::abs(mSpeed)*byPerStep;
+    if(dx*dx + dy*dy > maxDist*maxDist) return;
+    gx = mPrevGX + dx*alpha;
+    gy = mPrevGY + dy*alpha;
+    h = mPrevH + (h - mPrevH)*alpha;
 }
 
 void eMissile::setFinishAction(const stdsptr<eGodAct>& act) {

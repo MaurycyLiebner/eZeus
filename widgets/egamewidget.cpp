@@ -22,6 +22,7 @@
 #include "engine/epathfinder.h"
 
 #include "emainwindow.h"
+#include "eframeclock.h"
 
 #include "eframedbutton.h"
 #include "widgets/eboardsettingsmenu.h"
@@ -68,6 +69,7 @@
 #include "estringhelpers.h"
 
 #include <algorithm>
+#include <cmath>
 
 eGameWidget::eGameWidget(eMainWindow* const window) :
     eMainWidget(window) {}
@@ -244,7 +246,7 @@ void eGameWidget::initialize() {
 
     mGm->setViewTileHandler([this](eTile* const tile) {
         if(!tile) return;
-        viewTile(tile);
+        viewTile(tile, true);
     });
 
     mGm->setModeChangedAction([this]() {
@@ -615,19 +617,27 @@ void eGameWidget::tileViewFraction(eTile* const tile,
     yf = ty/mdy;
 }
 
-void eGameWidget::viewFraction(const double fx, const double fy) {
+void eGameWidget::fractionToDXY(const double fx, const double fy,
+                                int& dx, int& dy) const {
     int mdx;
     int mdy;
     mapDimensions(mdx, mdy);
 
     const int w = width() - mGm->width();
-    const int dx = -fx*mdx + w/2;
-    const int dy = -fy*mdy + height()/2;
+    dx = -fx*mdx + w/2;
+    dy = -fy*mdy + height()/2;
+}
+
+void eGameWidget::viewFraction(const double fx, const double fy) {
+    int dx;
+    int dy;
+    fractionToDXY(fx, fy, dx, dy);
+    mPanActive = false;
     setDX(dx);
     setDY(dy);
 }
 
-void eGameWidget::viewTile(eTile* const tile) {
+void eGameWidget::viewTile(eTile* const tile, const bool animate) {
     if(!tile) return;
     int mdx;
     int mdy;
@@ -645,7 +655,14 @@ void eGameWidget::viewTile(eTile* const tile) {
     const int ty = rdty*mTileH/2;
     const double x = double(tx)/mdx;
     const double y = double(ty)/mdy;
-    viewFraction(x, y);
+    if(animate && eFrameClock::smooth()) {
+        int dx;
+        int dy;
+        fractionToDXY(x, y, dx, dy);
+        panTo(dx, dy);
+    } else {
+        viewFraction(x, y);
+    }
 }
 
 eTile* eGameWidget::viewedTile() const {
@@ -1231,15 +1248,15 @@ void eGameWidget::showMessage(eEventData& ed,
         a = [this, ch, tile]() {
             if(ch) {
                 const auto t = ch->tile();
-                viewTile(t);
+                viewTile(t, true);
             } else {
-                viewTile(tile);
+                viewTile(tile, true);
             }
         };
     } else if(ed.fTile) {
         const auto tile = ed.fTile;
         a = [this, tile]() {
-            viewTile(tile);
+            viewTile(tile, true);
         };
     }
     ed.fDate = mBoard->date();
@@ -1790,6 +1807,14 @@ bool eGameWidget::keyPressEvent(const eKeyPressEvent& e) {
         if(mRotateId > 3) mRotateId = 0;
     } else if(k == SDL_Scancode::SDL_SCANCODE_P) {
         switchPause();
+    } else if(eFrameClock::smooth() &&
+              (k == SDL_Scancode::SDL_SCANCODE_LEFT ||
+               k == SDL_Scancode::SDL_SCANCODE_RIGHT ||
+               k == SDL_Scancode::SDL_SCANCODE_UP ||
+               k == SDL_Scancode::SDL_SCANCODE_DOWN)) {
+        // scrolled continuously in updateCamera() while the key is held
+        mKeyScroll = true;
+        mPanActive = false;
     } else if(k == SDL_Scancode::SDL_SCANCODE_LEFT) {
         setDX(mDX + 35);
     } else if(k == SDL_Scancode::SDL_SCANCODE_RIGHT) {
@@ -2024,6 +2049,7 @@ bool eGameWidget::mouseMoveEvent(const eMouseEvent& e) {
     if(static_cast<bool>(e.buttons() & eMouseButton::middle)) {
         const int dx = e.x() - mLastX;
         const int dy = e.y() - mLastY;
+        stopCameraMotion();
         setDX(mDX + dx);
         setDY(mDY + dy);
         updateMinimap();
@@ -2232,6 +2258,138 @@ void eGameWidget::setDY(const int dy) {
     mUpdateViewedTileScheduled = true;
 }
 
+void eGameWidget::stopCameraMotion() {
+    mPanActive = false;
+    mCamVX = 0.;
+    mCamVY = 0.;
+    mCamFracX = 0.;
+    mCamFracY = 0.;
+}
+
+void eGameWidget::panTo(const int dx, const int dy) {
+    // clamp the target the same way setDX/setDY would
+    const int oldDX = mDX;
+    const int oldDY = mDY;
+    mDX = dx;
+    mDY = dy;
+    clampViewBox();
+    const int toX = mDX;
+    const int toY = mDY;
+    mDX = oldDX;
+    mDY = oldDY;
+
+    stopCameraMotion();
+    const int ddx = toX - mDX;
+    const int ddy = toY - mDY;
+    const int vw = width() - mGm->width();
+    const int vh = height();
+    const bool far = std::abs(ddx) > 3*vw || std::abs(ddy) > 3*vh;
+    if(far || (ddx == 0 && ddy == 0)) {
+        setDX(toX);
+        setDY(toY);
+        return;
+    }
+    mPanActive = true;
+    mPanElapsedMs = 0.;
+    mPanFromX = mDX;
+    mPanFromY = mDY;
+    mPanToX = toX;
+    mPanToY = toY;
+}
+
+void eGameWidget::updateCamera(const double dtMs) {
+    if(dtMs <= 0.) return;
+    const double dt = dtMs/1000.;
+
+    // requested scroll direction; +1 moves the view left/up (like mDX + 35)
+    int dirX = 0;
+    int dirY = 0;
+
+    const auto win = window();
+    const auto sdlWin = win ? win->window() : nullptr;
+    const bool mouseFocus = sdlWin &&
+            (SDL_GetWindowFlags(sdlWin) & SDL_WINDOW_MOUSE_FOCUS);
+    if(mouseFocus) {
+        if(mHoverX == 0) dirX = 1;
+        else if(mHoverX == width() - 1) dirX = -1;
+        if(mHoverY == 0) dirY = 1;
+        else if(mHoverY == height() - 1) dirY = -1;
+    }
+
+    if(mKeyScroll) {
+        const Uint8* const keys = SDL_GetKeyboardState(nullptr);
+        const bool left = keys[SDL_SCANCODE_LEFT];
+        const bool right = keys[SDL_SCANCODE_RIGHT];
+        const bool up = keys[SDL_SCANCODE_UP];
+        const bool down = keys[SDL_SCANCODE_DOWN];
+        if(!left && !right && !up && !down) {
+            mKeyScroll = false;
+        } else if(!mLocked) {
+            if(left && !right) dirX = 1;
+            else if(right && !left) dirX = -1;
+            if(up && !down) dirY = 1;
+            else if(down && !up) dirY = -1;
+        }
+    }
+
+    if(dirX != 0 || dirY != 0) mPanActive = false;
+
+    if(mPanActive) {
+        const double panMs = 250.;
+        mPanElapsedMs += dtMs;
+        const double t = std::clamp(mPanElapsedMs/panMs, 0., 1.);
+        const double u = 1. - t;
+        const double e = 1. - u*u*u; // ease out cubic
+        const int x = std::lround(mPanFromX + (mPanToX - mPanFromX)*e);
+        const int y = std::lround(mPanFromY + (mPanToY - mPanFromY)*e);
+        if(x != mDX) setDX(x);
+        if(y != mDY) setDY(y);
+        if(t >= 1.) mPanActive = false;
+        return;
+    }
+
+    // 35 px per 50 ms step in the classic mode
+    const double mult = resolution().multiplier();
+    const double maxSpeed = 700.*mult;
+    const double targetVX = dirX*maxSpeed;
+    const double targetVY = dirY*maxSpeed;
+    // exponential approach: faster to start than to stop
+    const auto approach = [&](double& v, const double target) {
+        const double tau = target != 0. ? 0.06 : 0.04;
+        const double k = 1. - std::exp(-dt/tau);
+        v += (target - v)*k;
+        if(target == 0. && std::abs(v) < 5.) v = 0.;
+    };
+    approach(mCamVX, targetVX);
+    approach(mCamVY, targetVY);
+
+    if(mCamVX == 0.) mCamFracX = 0.;
+    if(mCamVY == 0.) mCamFracY = 0.;
+
+    mCamFracX += mCamVX*dt;
+    mCamFracY += mCamVY*dt;
+    const int ix = static_cast<int>(mCamFracX);
+    const int iy = static_cast<int>(mCamFracY);
+    if(ix != 0) {
+        mCamFracX -= ix;
+        const int old = mDX;
+        setDX(mDX + ix);
+        if(mDX == old) { // hit the map border
+            mCamVX = 0.;
+            mCamFracX = 0.;
+        }
+    }
+    if(iy != 0) {
+        mCamFracY -= iy;
+        const int old = mDY;
+        setDY(mDY + iy);
+        if(mDY == old) {
+            mCamVY = 0.;
+            mCamFracY = 0.;
+        }
+    }
+}
+
 void eGameWidget::clampViewBox() {
     if(mTem->visible()) return;
     const auto dir = mBoard->direction();
@@ -2270,7 +2428,7 @@ void eGameWidget::viewBookmark(const int id) {
     const int ty = c.second;
     const auto tile = mBoard->tile(tx, ty);
     if(!tile) return;
-    viewTile(tile);
+    viewTile(tile, true);
 }
 
 void eGameWidget::updateTopBottomAltitude() {
@@ -2346,6 +2504,7 @@ void eGameWidget::setTileSize(const eTileSize size) {
     mTileW = newW;
     mTileH = newH;
 
+    stopCameraMotion();
     setDX(dx);
     setDY(dy);
 

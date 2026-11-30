@@ -1,4 +1,5 @@
 #include "eactionlistwidget.h"
+#include "eframeclock.h"
 
 #include "eflatbutton.h"
 
@@ -29,7 +30,7 @@ public:
 protected:
     void paintEvent(ePainter& p) {
         eFlatButton::paintEvent(p);
-        mUpdateCounter++;
+        mUpdateCounter += eFrameClock::logicSteps();
         if(mUpdateCounter >= 10) {
             mUpdateCounter = 0;
             if(mStateChecker) {

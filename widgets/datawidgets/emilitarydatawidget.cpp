@@ -290,7 +290,7 @@ void eMilitaryDataWidget::updateWidgets() {
         mBoard.selectBanner(s.get());
         const auto t = s->tile();
         const auto gw = gameWidget();
-        gw->viewTile(t);
+        gw->viewTile(t, true);
     };
     mAbroad->setBanners(abroad, act);
     if(abroad.empty()) {

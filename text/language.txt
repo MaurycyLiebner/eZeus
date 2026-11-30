@@ -120,6 +120,8 @@ tiny_textures "Tiny textures"
 small_textures "Small textures"
 medium_textures "Medium textures"
 large_textures "Large textures"
+smooth_motion "Smooth motion"
+vsync "VSync"
 
 clear "Clear"
 restore "Restore"

@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <algorithm>
 
 #include "egamedir.h"
 #include "eloadtexthelper.h"
@@ -37,6 +38,11 @@ void eSettings::write() const {
             (fLargeTextures ? "\"true\"" : "\"false\"") << "\n";
     file << "fullscreen" << " " <<
             (fFullscreen ? "\"true\"" : "\"false\"") << "\n";
+    file << "smooth_motion" << " " <<
+            (fSmoothMotion ? "\"true\"" : "\"false\"") << "\n";
+    file << "vsync" << " " <<
+            (fVSync ? "\"true\"" : "\"false\"") << "\n";
+    file << "fps_limit" << " " << "\"" << fFpsLimit << "\"" << "\n";
     const auto wStr = std::to_string(fRes.width());
     file << "width" << " " << "\"" << wStr << "\"" << "\n";
     const auto hStr = std::to_string(fRes.height());
@@ -54,6 +60,20 @@ void eSettings::read() {
     fMediumTextures = settings["medium_textures"] == "true";
     fLargeTextures = settings["large_textures"] == "true";
     fFullscreen = settings["fullscreen"] == "true";
+    // keys added later; keep defaults when missing in older files
+    if(settings.count("smooth_motion")) {
+        fSmoothMotion = settings["smooth_motion"] == "true";
+    }
+    if(settings.count("vsync")) {
+        fVSync = settings["vsync"] == "true";
+    }
+    if(settings.count("fps_limit")) {
+        try {
+            fFpsLimit = std::max(0, std::stoi(settings["fps_limit"]));
+        } catch(...) {
+            fFpsLimit = 0;
+        }
+    }
     const auto widthStr = settings["width"];
     const auto heightStr = settings["height"];
     if(!widthStr.empty() && !heightStr.empty()) {

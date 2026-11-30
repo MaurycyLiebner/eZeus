@@ -1,4 +1,5 @@
 #include "elineedit.h"
+#include "eframeclock.h"
 
 #include <algorithm>
 
@@ -136,7 +137,8 @@ void eLineEdit::paintEvent(ePainter& p) {
         p.drawTexture(rect(), tex, textAlignment());
     }
     if(!mHovered && !isKeyboardGrabber() && !isLastPressed()) return;
-    mTime++;
+    // cursor blink counted in fixed logic steps, independent of FPS
+    mTime += eFrameClock::logicSteps();
     if(mTime > 10) {
         if(mTime > 20) {
             mTime = 0;

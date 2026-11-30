@@ -54,7 +54,7 @@ eInfoWidget* eGameWidget::openInfoWidget(eBuilding* const b) {
             const auto post = posts[id];
             mInfoWidget = openInfoWidget(post);
             const auto tile = post->centerTile();
-            viewTile(tile);
+            viewTile(tile, true);
         };
         storWid->initialize(stor, prevNext);
         wid = storWid;

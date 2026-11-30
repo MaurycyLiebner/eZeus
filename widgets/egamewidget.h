@@ -111,7 +111,8 @@ public:
     eViewMode viewMode() const { return mViewMode; }
 
     void viewFraction(const double fx, const double fy);
-    void viewTile(eTile* const tile);
+    // animate == true pans the camera smoothly (only in smooth motion mode)
+    void viewTile(eTile* const tile, const bool animate = false);
     eTile* viewedTile() const;
     bool tileVisible(eTile* const tile) const;
     eCityId viewedCity() const;
@@ -164,6 +165,20 @@ private:
     void setDX(const int dx);
     void setDY(const int dy);
     void clampViewBox();
+
+    // Smooth motion
+    // One fixed 20 Hz game logic step (simulation, animation clocks, tips).
+    // Returns false when painting must stop (episode lost).
+    bool logicStep();
+    // Classic 20 FPS edge scrolling, run once per logic step.
+    void classicEdgeScroll();
+    // Velocity based edge/keyboard scrolling and animated pans,
+    // run once per rendered frame.
+    void updateCamera(const double dtMs);
+    void fractionToDXY(const double fx, const double fy,
+                       int& dx, int& dy) const;
+    void panTo(const int dx, const int dy);
+    void stopCameraMotion();
 
     void setBookmark(const int id);
     void viewBookmark(const int id);
@@ -321,6 +336,22 @@ private:
 
     int mDX = 0;
     int mDY = 0;
+
+    // smooth camera
+    double mCamVX = 0.; // px/s
+    double mCamVY = 0.;
+    double mCamFracX = 0.; // sub-pixel remainder
+    double mCamFracY = 0.;
+    bool mKeyScroll = false;
+    bool mPanActive = false;
+    double mPanElapsedMs = 0.;
+    int mPanFromX = 0;
+    int mPanFromY = 0;
+    int mPanToX = 0;
+    int mPanToY = 0;
+    // earthquake shake, render-only offset
+    int mShakeX = 0;
+    int mShakeY = 0;
 
     bool mLeftPressed = false;
     bool mMovedSincePress = false;

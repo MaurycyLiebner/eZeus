@@ -719,6 +719,8 @@ add_executable(eZeus
     elimits.h
     eloadtexthelper.cpp
     eloadtexthelper.h
+    eframeclock.cpp
+    eframeclock.h
     emainwindow.cpp
     emainwindow.h
     emessage.cpp

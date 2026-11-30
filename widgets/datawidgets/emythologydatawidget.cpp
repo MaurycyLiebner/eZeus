@@ -191,7 +191,7 @@ void eMythologyDataWidget::paintEvent(ePainter& p) {
                         }
                         if(!tile) return;
                         const auto gw = gameWidget();
-                        gw->viewTile(tile);
+                        gw->viewTile(tile, true);
                     });
 
                     const auto stateB = new eMythologyButton(window());
@@ -213,7 +213,7 @@ void eMythologyDataWidget::paintEvent(ePainter& p) {
                         const auto tile = sptr->centerTile();
                         if(!tile) return;
                         const auto gw = gameWidget();
-                        gw->viewTile(tile);
+                        gw->viewTile(tile, true);
                     });
                 }
 
@@ -253,7 +253,7 @@ void eMythologyDataWidget::paintEvent(ePainter& p) {
                         const auto tile = gptr->tile();
                         if(!tile) return;
                         const auto gw = gameWidget();
-                        gw->viewTile(tile);
+                        gw->viewTile(tile, true);
                     });
                 }
 
@@ -293,7 +293,7 @@ void eMythologyDataWidget::paintEvent(ePainter& p) {
                         const auto tile = mptr->tile();
                         if(!tile) return;
                         const auto gw = gameWidget();
-                        gw->viewTile(tile);
+                        gw->viewTile(tile, true);
                     });
                 }
 

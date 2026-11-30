@@ -17,10 +17,14 @@
 #include "engine/ethreadpool.h"
 
 #include "egamedir.h"
+#include "eframeclock.h"
 
 #include "fileIO/ereadstream.h"
 
 #include <chrono>
+#include <algorithm>
+#include <cstdlib>
+#include <thread>
 #include <filesystem>
 #include <fstream>
 
@@ -56,8 +60,10 @@ bool eMainWindow::initialize(const eSettings& settings) {
                SDL_GetError());
         return false;
     }
-    const Uint32 flags = SDL_RENDERER_ACCELERATED/* |
-                         SDL_RENDERER_PRESENTVSYNC*/;
+    Uint32 flags = SDL_RENDERER_ACCELERATED;
+    if(settings.fSmoothMotion && settings.fVSync) {
+        flags |= SDL_RENDERER_PRESENTVSYNC;
+    }
     const auto renderer = SDL_CreateRenderer(window, -1, flags);
     if(!renderer) {
         printf("Renderer could not be created! SDL Error: %s\n",
@@ -73,6 +79,7 @@ bool eMainWindow::initialize(const eSettings& settings) {
     setResolution(res);
     setFullscreen(settings.fFullscreen);
     mSettings = settings;
+    applyMotionSettings();
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
     const std::string icoPath = eGameDir::path("zeus.ico");
@@ -158,6 +165,14 @@ void eMainWindow::setFullscreen(const bool f) {
     mSettings.fFullscreen = f;
     SDL_SetWindowFullscreen(mSdlWindow, f ? SDL_WINDOW_FULLSCREEN : 0);
     updateRenderScale();
+}
+
+void eMainWindow::applyMotionSettings() {
+    const bool smooth = mSettings.fSmoothMotion;
+    eFrameClock::setSmooth(smooth);
+    if(mSdlRenderer) {
+        SDL_RenderSetVSync(mSdlRenderer, smooth && mSettings.fVSync ? 1 : 0);
+    }
 }
 
 void eMainWindow::startGameAction(eGameBoard* const board,
@@ -448,6 +463,7 @@ void eMainWindow::showSettingsMenu() {
         setFullscreen(settings.fFullscreen);
         mSettings = settings;
         mSettings.write();
+        applyMotionSettings();
         if(!mSettings.fTinyTextures &&
            !mSettings.fSmallTextures &&
            !mSettings.fMediumTextures &&
@@ -609,15 +625,21 @@ int eMainWindow::exec() {
     SDL_Event e;
     eTooltip tooltip(*this);
 
-    const bool showFPS = false;
-    const double fpsClamp = 20;
+    const char* const showFPSEnv = std::getenv("EZEUS_SHOW_FPS");
+    const bool showFPS = showFPSEnv && std::string(showFPSEnv) == "1";
+    // classic mode: fixed 20 FPS, one logic step per frame
+    const double classicFps = 1000./eFrameClock::sStepMs;
 
-    int c = 0;
-    int fpsVal = 0;
+    int fpsFrames = 0;
+    int fpsSteps = 0;
+    double fpsRenderMs = 0;
+    auto fpsPeriodStart = steady_clock::now();
+    std::string fpsText;
     bool resetRenderTargets = false;
     bool resetFrameTarget = false;
     while(!mQuit) {
-        const auto fpsStart = high_resolution_clock::now();
+        const auto fpsStart = steady_clock::now();
+        eFrameClock::beginFrame();
 
         while(SDL_PollEvent(&e)) {
             int x, y;
@@ -636,6 +658,7 @@ int eMainWindow::exec() {
                             break;
                         }
                     }
+                    eFrameClock::reset();
                 } else if(we == SDL_WINDOWEVENT_EXPOSED) {
                     resetRenderTargets = true;
                 }
@@ -749,8 +772,29 @@ int eMainWindow::exec() {
         }
 
         if(showFPS) {
-            p.setFont(eFonts::defaultFont(resolution()));
-            p.drawText(0, 0, std::to_string(fpsVal), eFontColor::dark);
+            const auto renderEnd = steady_clock::now();
+            const duration<double, std::milli> renderMs = renderEnd - fpsStart;
+            fpsRenderMs += renderMs.count();
+            fpsFrames++;
+            fpsSteps += eFrameClock::logicSteps();
+            const duration<double> period = renderEnd - fpsPeriodStart;
+            if(period.count() >= 1.) {
+                const int fps = std::round(fpsFrames/period.count());
+                const int sps = std::round(fpsSteps/period.count());
+                const double avgMs = fpsRenderMs/fpsFrames;
+                char buf[128];
+                snprintf(buf, sizeof(buf), "%d fps  %d steps/s  %.1f ms",
+                         fps, sps, avgMs);
+                fpsText = buf;
+                fpsFrames = 0;
+                fpsSteps = 0;
+                fpsRenderMs = 0;
+                fpsPeriodStart = renderEnd;
+            }
+            if(!fpsText.empty()) {
+                p.setFont(eFonts::defaultFont(resolution()));
+                p.drawText(0, 0, fpsText, eFontColor::dark);
+            }
         }
 
         eTexture::setFrameTarget(nullptr);
@@ -766,19 +810,20 @@ int eMainWindow::exec() {
         }
         mSlots.clear();
 
-        const auto fpsEnd = high_resolution_clock::now();
-        const duration<double, std::milli> fpsElapsed = fpsEnd - fpsStart;
-        const duration<double, std::milli> fpsDuration(1000./fpsClamp);
-        const duration<double, std::milli> fpsSleep(fpsDuration - fpsElapsed);
-        std::this_thread::sleep_for(fpsSleep);
-
-        if(showFPS) {
-            c++;
-            if(c % 25 == 0) {
-                const auto fpsEnd = high_resolution_clock::now();
-                const duration<double, std::milli> fpsElapsed = fpsEnd - fpsStart;
-                fpsVal = (int)std::round(1000./fpsElapsed.count());
-            }
+        double fpsClamp = 0;
+        if(!eFrameClock::smooth()) {
+            fpsClamp = classicFps;
+        } else if(mSettings.fFpsLimit > 0) {
+            fpsClamp = mSettings.fFpsLimit;
+        } else if(!mSettings.fVSync) {
+            fpsClamp = 240; // do not spin the CPU needlessly
+        }
+        if(fpsClamp > 0) {
+            const auto fpsEnd = steady_clock::now();
+            const duration<double, std::milli> fpsElapsed = fpsEnd - fpsStart;
+            const duration<double, std::milli> fpsDuration(1000./fpsClamp);
+            const duration<double, std::milli> fpsSleep(fpsDuration - fpsElapsed);
+            if(fpsSleep.count() > 0) std::this_thread::sleep_for(fpsSleep);
         }
     }
 

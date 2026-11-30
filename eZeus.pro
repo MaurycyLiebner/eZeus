@@ -362,6 +362,7 @@ SOURCES += \
         eiteratesquare.cpp \
         elanguage.cpp \
         eloadtexthelper.cpp \
+        eframeclock.cpp \
         emainwindow.cpp \
         emessage.cpp \
         emessages.cpp \
@@ -1059,6 +1060,7 @@ HEADERS += \
     elanguage.h \
     elimits.h \
     eloadtexthelper.h \
+    eframeclock.h \
     emainwindow.h \
     emessage.h \
     emessages.h \

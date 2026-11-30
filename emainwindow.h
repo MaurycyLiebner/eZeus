@@ -45,6 +45,7 @@ public:
     void mouseState(int& x, int& y) const;
     void warpMouse(const int x, const int y);
     void setFullscreen(const bool f);
+    void applyMotionSettings();
 
     void startGameAction(eGameBoard* const board,
                          const eGameWidgetSettings& settings);

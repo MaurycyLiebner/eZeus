@@ -10,6 +10,9 @@ struct eSettings {
     bool fMediumTextures = true;
     bool fLargeTextures = true;
     bool fFullscreen = false;
+    bool fSmoothMotion = true;
+    bool fVSync = true;
+    int fFpsLimit = 0; // 0 - no limit
     eResolution fRes = eResolution(1280, 720);
 
     std::vector<eTileSize> availableSizes() const;

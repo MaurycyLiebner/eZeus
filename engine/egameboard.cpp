@@ -2476,6 +2476,16 @@ void eGameBoard::incFrame() {
     mFrame++;
 }
 
+void eGameBoard::snapshotRenderPositions() {
+    mRenderSnapshotId++;
+    for(const auto c : mCharacters) {
+        c->snapshotRenderPos(mRenderSnapshotId);
+    }
+    for(const auto m : mMissiles) {
+        m->snapshotRenderPos(mRenderSnapshotId);
+    }
+}
+
 void eGameBoard::handleFinishedTasks() {
     mThreadPool.handleFinished();
 }

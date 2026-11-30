@@ -1,4 +1,5 @@
 ﻿#include "eworldmapwidget.h"
+#include "eframeclock.h"
 
 #include "textures/egametextures.h"
 #include "textures/einterfacetextures.h"
@@ -171,7 +172,8 @@ std::vector<eMapArmy> getArmies(eGameBoard& board) {
 }
 
 void eWorldMapWidget::paintEvent(ePainter& p) {
-    mFrame++;
+    // animation clock runs at the fixed logic rate, not at the render rate
+    mFrame += eFrameClock::logicSteps();
     eLabel::paintEvent(p);
     if(!mWorldBoard) return;
 

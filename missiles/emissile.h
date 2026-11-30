@@ -141,6 +141,13 @@ public:
     double angle() const { return mPath.angle(); }
     double height() const { return mPath.height(); }
 
+    // Render-only state for smooth movement (not saved).
+    void snapshotRenderPos(const int snapshotId);
+    // Interpolated global position and height.
+    void renderPos(const double alpha, const int snapshotId,
+                   const double byPerStep,
+                   double& gx, double& gy, double& h) const;
+
     int textureTime() const { return mTime/20; }
     int time() const { return mTime; }
 
@@ -172,6 +179,11 @@ private:
     stdsptr<eGodAct> mFinish;
 
     eTile* mTile = nullptr;
+
+    double mPrevGX = 0.;
+    double mPrevGY = 0.;
+    double mPrevH = 0.;
+    int mPrevSnapshotId = -1;
 };
 
 template<class T>

@@ -13,6 +13,7 @@
 #include "esoldier.h"
 
 #include <algorithm>
+#include <cmath>
 
 eCharacter::eCharacter(eGameBoard& board,
                        const eCharacterType type) :
@@ -124,6 +125,33 @@ double eCharacter::absX() const {
 double eCharacter::absY() const {
     if(!mTile) return mY;
     return mY + mTile->y();
+}
+
+void eCharacter::snapshotRenderPos(const int snapshotId) {
+    if(!mTile) {
+        mPrevSnapshotId = -1;
+        return;
+    }
+    mPrevAbsX = absX();
+    mPrevAbsY = absY();
+    mPrevSnapshotId = snapshotId;
+}
+
+void eCharacter::renderAbsPos(const double alpha, const int snapshotId,
+                              const double byPerStep,
+                              double& ax, double& ay) const {
+    ax = absX();
+    ay = absY();
+    if(!mTile) return;
+    if(mPrevSnapshotId != snapshotId) return;
+    if(alpha >= 1.) return;
+    const double dx = ax - mPrevAbsX;
+    const double dy = ay - mPrevAbsY;
+    // eMoveAction moves by speed()*0.005*by per step
+    const double maxDist = 1. + 2.*0.005*std::abs(speed())*byPerStep;
+    if(dx*dx + dy*dy > maxDist*maxDist) return; // teleport
+    ax = mPrevAbsX + dx*alpha;
+    ay = mPrevAbsY + dy*alpha;
 }
 
 eOrientation eCharacter::rotatedOrientation() const {

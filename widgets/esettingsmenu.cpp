@@ -50,6 +50,40 @@ eWidget* createTextureBox(eMainWindow* const window,
     return w;
 }
 
+eWidget* createOptionBox(eMainWindow* const window,
+                         const bool checked,
+                         const eCheckAction& checkA,
+                         const std::string& text,
+                         const int p) {
+    const auto w = new eWidget(window);
+    w->setNoPadding();
+
+    const auto b = new eCheckBox(window);
+    b->setNoPadding();
+    b->setChecked(checked);
+    b->setCheckAction(checkA);
+    b->fitContent();
+
+    const auto l = new eLabel(window);
+    l->setNoPadding();
+    l->setSmallFontSize();
+    l->setText(text);
+    l->fitContent();
+
+    w->addWidget(b);
+    w->addWidget(l);
+    l->setX(b->width() + p);
+    w->fitContent();
+
+    return w;
+}
+
+static std::string textOr(const std::string& key,
+                          const std::string& fallback) {
+    const auto& t = eLanguage::text(key);
+    return t.empty() ? fallback : t;
+}
+
 void eSettingsMenu::initialize(const eApplyAction& settingsA,
                                const eFullscreenA& fullscreenA) {
     eMainMenuBase::initialize();
@@ -214,6 +248,42 @@ void eSettingsMenu::initialize(const eApplyAction& settingsA,
                           texsWid->height() + 2*p);
         texsWid->move(2*p, 2*p);
         col1->addWidget(texsFrame);
+    }
+
+    {
+        const auto motionFrame = new eFramedWidget(window());
+        motionFrame->setType(eFrameType::inner);
+        motionFrame->setNoPadding();
+
+        const auto motionWid = new eWidget(window());
+
+        {
+            const auto checkA = [this](const bool c) {
+                mSettings.fSmoothMotion = c;
+            };
+            const auto text = textOr("smooth_motion", "Smooth motion");
+            const auto w = createOptionBox(window(), mSettings.fSmoothMotion,
+                                           checkA, text, p);
+            motionWid->addWidget(w);
+        }
+
+        {
+            const auto checkA = [this](const bool c) {
+                mSettings.fVSync = c;
+            };
+            const auto text = textOr("vsync", "VSync");
+            const auto w = createOptionBox(window(), mSettings.fVSync,
+                                           checkA, text, p);
+            motionWid->addWidget(w);
+        }
+
+        motionWid->stackVertically();
+        motionWid->fitContent();
+        motionFrame->addWidget(motionWid);
+        motionFrame->resize(motionWid->width() + 2*p,
+                            motionWid->height() + 2*p);
+        motionWid->move(2*p, 2*p);
+        col1->addWidget(motionFrame);
     }
 
     col1->layoutVertically();

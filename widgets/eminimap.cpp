@@ -1,4 +1,5 @@
 ﻿#include "eminimap.h"
+#include "eframeclock.h"
 
 #include "textures/egametextures.h"
 
@@ -82,10 +83,16 @@ bool eMiniMap::mouseReleaseEvent(const eMouseEvent& e) {
 }
 
 void eMiniMap::paintEvent(ePainter& p) {
-    mTime++;
     const auto cities = mBoard->citiesOnBoard();
     const int nc = cities.size();
     const int period = nc > 0 ? 60/nc : 60;
+    // counted in logic steps, so the update rate does not depend on FPS
+    bool periodTick = false;
+    const int steps = eFrameClock::logicSteps();
+    for(int i = 0; i < steps; i++) {
+        mTime++;
+        if(mTime % period == 0) periodTick = true;
+    }
 
     const bool useTexture = false;
 
@@ -99,7 +106,7 @@ void eMiniMap::paintEvent(ePainter& p) {
             updateTexture(cid, useTexture);
         }
         mTexture->fUpdateScheduled = false;
-    } else if(nc > 0 && mTime % period == 0) {
+    } else if(nc > 0 && periodTick) {
         const int id = mCityCounter % nc;
         const auto cid = cities[id];
         updateTexture(cid, useTexture);

@@ -52,6 +52,17 @@ public:
     double absX() const;
     double absY() const;
 
+    // Render-only state for smooth movement (not saved).
+    // Remembers the position from before the latest logic step.
+    void snapshotRenderPos(const int snapshotId);
+    // Absolute position (board coordinates, before view rotation)
+    // interpolated between the snapshot and the current position.
+    // Falls back to the current position when there is no valid snapshot
+    // or when the character jumped further than it could have walked.
+    void renderAbsPos(const double alpha, const int snapshotId,
+                      const double byPerStep,
+                      double& ax, double& ay) const;
+
     eTile* tile() const { return mTile; }
     int time() const { return mTime; }
     static const int sTextureTimeDivisor = 20;
@@ -117,6 +128,10 @@ private:
     eOrientation mOrientation{eOrientation::top};
     double mX = 0.5;
     double mY = 0.5;
+
+    double mPrevAbsX = 0.;
+    double mPrevAbsY = 0.;
+    int mPrevSnapshotId = -1;
 
     bool mPlayFightSound = false;
     int mSoundPlayTime = 0;

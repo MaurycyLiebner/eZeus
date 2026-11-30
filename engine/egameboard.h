@@ -242,6 +242,11 @@ public:
     void incTime(const int by);
     void incFrame();
     int frame() const { return mFrame; }
+
+    // Smooth movement: remember positions of characters and missiles
+    // before a logic step, so that rendering can interpolate.
+    void snapshotRenderPositions();
+    int renderSnapshotId() const { return mRenderSnapshotId; }
     void handleFinishedTasks();
     void scheduleDataUpdate();
     int totalTime() const { return mTotalTime; }
@@ -833,6 +838,7 @@ private:
     std::vector<eCharacter*> mCharacters;
     std::vector<eSoldier*> mSoldiers;
     std::vector<eMissile*> mMissiles;
+    int mRenderSnapshotId = 0;
 
     std::vector<eSoldierBanner*> mSelectedBanners;
     std::vector<eTrireme*> mSelectedTriremes;
