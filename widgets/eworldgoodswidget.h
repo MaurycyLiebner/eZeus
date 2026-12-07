@@ -16,7 +16,7 @@ public:
 
     void initialize();
 
-    void setTrade(const ePlayerId pid,
+    bool setTrade(const ePlayerId pid,
                   const std::vector<eResourceTrade>& trade);
 };
 
@@ -26,11 +26,9 @@ public:
 
     void initialize(const std::string& name);
     void setName(const std::string& name);
-    void setTrade(const ePlayerId pid,
-                  std::vector<eResourceTrade>* const trade);
+    bool setTrade(const ePlayerId pid,
+                  const std::vector<eResourceTrade>& trade);
 private:
-    std::vector<eResourceTrade>* mTrade = nullptr;
-
     eLabel* mNameLabel = nullptr;
     eTradeTypesWidget* mTradeTypesWidget = nullptr;;
 };
