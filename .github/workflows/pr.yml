@@ -1,0 +1,43 @@
+name: Linux PR checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential qmake6 libnoise-dev \
+            libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev
+
+      - name: Build eZeus
+        run: |
+          mkdir -p build
+          (cd build && qmake6 ../eZeus.pro CONFIG+=silent)
+          make -C build -j "$(nproc)"
+
+      - name: Smoke-test startup without game data
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          smoke_dir=$(mktemp -d "$RUNNER_TEMP/ezeus-smoke.XXXXXX")
+          mkdir "$smoke_dir/Bin"
+          cp build/eZeus "$smoke_dir/Bin/"
+          status=0
+          output=$(timeout 15s "$smoke_dir/Bin/eZeus" 2>&1) || status=$?
+          printf '%s\n' "$output"
+          test "$status" -eq 1
+          grep -Fxq 'Could not find interface textures!' <<< "$output"
