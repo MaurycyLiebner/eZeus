@@ -216,7 +216,13 @@ void eInvasionEvent::trigger() {
         board->incDrachmas(pid, -bribe, eFinanceTarget::bribesTributePaid);
         eEventData ed(cid);
         ed.fCity = city;
-        board->event(eEvent::invasionBribed, ed);
+        // Use the same chance of a Victory Monument as defeating the invaders.
+        if(eRand::rand() % 2) {
+            board->allow(cid, eBuildingType::commemorative, 1);
+            board->event(eEvent::invasionBribedMonument, ed);
+        } else {
+            board->event(eEvent::invasionBribed, ed);
+        }
         board->updateMusic();
         if(mConquestEvent) {
             mConquestEvent->planArmyReturn();
