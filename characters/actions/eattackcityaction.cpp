@@ -22,6 +22,8 @@ void eAttackCityAction::increment(const int by) {
         lookForGodAttack(by, mLookForGod, lookForGodCheck, godFightRange);
     }
 
+    // Advance the duel and the loser's disappearance while soldier combat is paused.
+    if(hasPausedAction()) return eGodMonsterAction::increment(by);
     eDefendAttackCityAction::increment(by);
 }
 

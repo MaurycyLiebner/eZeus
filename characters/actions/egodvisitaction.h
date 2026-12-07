@@ -21,6 +21,7 @@ private:
 
     int mLookForBless = 0;
     int mLookForSoldierAttack = 0;
+    int mLookForGod = 0;
 };
 
 #endif // EGODVISITACTION_H
