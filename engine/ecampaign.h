@@ -125,6 +125,8 @@ public:
 
     bool colonyEpisodeFinished(const int id) const;
 private:
+    stdsptr<eParentCityEpisode> createParentCityEpisode();
+
     int audioFilesId() const;
     std::string audioFilesBasePath() const;
 
