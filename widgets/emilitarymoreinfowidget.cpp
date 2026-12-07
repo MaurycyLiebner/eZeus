@@ -1,7 +1,9 @@
 #include "emilitarymoreinfowidget.h"
 
 #include "engine/egameboard.h"
+#include "buildings/etriremewharf.h"
 #include "characters/esoldierbanner.h"
+#include "characters/etrireme.h"
 #include "elabel.h"
 #include "emicrobutton.h"
 #include "elanguage.h"
@@ -286,6 +288,68 @@ public:
         addWidget(inner);
         stackVertically();
     }
+
+    void initializeNavy(const std::vector<eBuilding*>& wharves) {
+        setType(eFrameType::inner);
+        const int p = padding();
+        const auto rows = new eWidget(window());
+        rows->setNoPadding();
+        rows->setWidth(width() - 2*p);
+
+        int count = 0;
+        int visibleHeight = 0;
+        for(const auto building : wharves) {
+            if(building->deleteScheduled()) continue;
+            const auto wharf = static_cast<eTriremeWharf*>(building);
+            if(!wharf->hasTrireme()) continue;
+            const auto row = new eWidget(window());
+            row->setNoPadding();
+            row->setWidth(rows->width() - p);
+
+            const auto title = new eLabel(window());
+            title->setNoPadding();
+            title->setTinyFontSize();
+            title->setText(wharf->triremeName() + " " + std::to_string(++count));
+            title->fitContent();
+            row->addWidget(title);
+
+            int statusId = 35; // sailing
+            const auto ship = wharf->trireme();
+            if(wharf->abroad()) statusId = 40;
+            else if(!wharf->enabled() || wharf->shutDown()) statusId = 33;
+            else if(ship && ship->fighting()) statusId = 39;
+            else if(wharf->isAtWharf()) statusId = 34;
+            const auto status = new eLabel(window());
+            status->setNoPadding();
+            status->setTinyFontSize();
+            status->setText(eLanguage::zeusText(51, statusId));
+            status->fitContent();
+            row->addWidget(status);
+            status->align(eAlignment::right);
+            row->fitHeight();
+            rows->addWidget(row);
+            if(count <= 6) visibleHeight += row->height();
+        }
+
+        if(!count) {
+            rows->deleteLater();
+            initialize("", {}, false);
+            return;
+        }
+        rows->stackVertically();
+        rows->fitHeight();
+        eWidget* content = rows;
+        if(count > 6) {
+            const auto scroll = new eScrollWidget(window());
+            scroll->resize(rows->width(), visibleHeight);
+            scroll->setScrollArea(rows);
+            scroll->initializeButtons();
+            content = scroll;
+        }
+        addWidget(content);
+        content->move(p, p);
+        setHeight(content->height() + 2*p);
+    }
 };
 
 void eMilitaryMoreInfoWidget::initialize(eGameBoard& board,
@@ -390,7 +454,7 @@ void eMilitaryMoreInfoWidget::initialize(eGameBoard& board,
 
     const auto navy = new eArmySection(window());
     navy->setWidth(ww);
-    navy->initialize("", {}, atlantean);
+    navy->initializeNavy(board.buildings(cid, eBuildingType::triremeWharf));
     rightW->addWidget(navy);
 
     const auto otherForesL = new eLabel(window());

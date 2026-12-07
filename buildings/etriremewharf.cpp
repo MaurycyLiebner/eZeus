@@ -5,6 +5,7 @@
 #include "engine/epathfinder.h"
 #include "textures/egametextures.h"
 #include "engine/egameboard.h"
+#include "elanguage.h"
 #include "enumbers.h"
 
 #include <algorithm>
@@ -130,7 +131,7 @@ void eTriremeWharf::timeChanged(const int by) {
             mTakeCart = spawnCart(eCartActionTypeSupport::take);
             mTakeCart->setMaxDistance(eNumbers::sTriremeWharfMaxResourceTakeDistance);
         }
-        if(!mTrireme && mWoodCount > 1 && mArmorCount > 0) {
+        if(!hasTrireme() && mWoodCount > 1 && mArmorCount > 0) {
             mTriremeBuildingTime += by*eff;
             if(mTriremeBuildingTime > eNumbers::sTriremeWharfBuildTime) {
                 mTriremeBuildingTime = 0;
@@ -216,6 +217,9 @@ void eTriremeWharf::read(eReadStream& src) {
     src >> mArmorCount;
     src >> mTriremeBuildingStage;
     src >> mTriremeBuildingTime;
+    if(src.formatVersion() >= eFileFormat::triremeExpeditions) {
+        src >> mAbroad;
+    }
 }
 
 void eTriremeWharf::write(eWriteStream& dst) const {
@@ -227,9 +231,11 @@ void eTriremeWharf::write(eWriteStream& dst) const {
     dst << mArmorCount;
     dst << mTriremeBuildingStage;
     dst << mTriremeBuildingTime;
+    dst << mAbroad;
 }
 
 void eTriremeWharf::triremeCameBack() {
+    if(!mAbroad) return;
     mAbroad = false;
     spawnTrireme();
 }
@@ -241,6 +247,20 @@ void eTriremeWharf::triremeLeaving() {
 
 bool eTriremeWharf::hasTrireme() const {
     return mTrireme || mAbroad;
+}
+
+eTrireme* eTriremeWharf::trireme() const {
+    return mTrireme.get();
+}
+
+bool eTriremeWharf::canDispatchTrireme() const {
+    return !deleteScheduled() && enabled() && mTrireme && mTrireme->tile() &&
+           !mTrireme->dead() && mTrireme->selectable() &&
+           getBoard().riverExitPoint(cityId());
+}
+
+std::string eTriremeWharf::triremeName() const {
+    return eLanguage::zeusText(138, atlantean() ? 75 : 69);
 }
 
 bool eTriremeWharf::isAtWharf() const {
@@ -283,11 +303,11 @@ eTile *eTriremeWharf::triremeTile() const {
 
 void eTriremeWharf::spawnTrireme() {
     if(mTrireme) return;
+    const auto t = triremeTile();
+    if(!t) return;
     const auto b = e::make_shared<eTrireme>(getBoard());
     b->setBothCityIds(cityId());
     mTrireme = b.get();
-    const auto t = triremeTile();
-    if(!t) return;
     b->changeTile(t);
 
     const auto a = e::make_shared<eTriremeAction>(this, b.get());

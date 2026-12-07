@@ -96,6 +96,8 @@
 #include "buildings/sanctuaries/etemplebuilding.h"
 
 #include "characters/etrireme.h"
+#include "characters/actions/etriremeaction.h"
+#include "buildings/etriremewharf.h"
 
 #include "buildings/pyramids/epyramid.h"
 
@@ -297,6 +299,10 @@ void eGameBoard::updateAppealMapIfNeeded() {
 void eGameBoard::enlistForces(const eEnlistedForces& forces) {
     for(const auto& b : forces.fSoldiers) {
         b->goAbroad();
+    }
+    for(const auto& wharf : forces.fTriremes) {
+        if(!wharf || !wharf->canDispatchTrireme()) continue;
+        wharf->trireme()->triremeAction()->goAbroad();
     }
     const auto cids = citiesOnBoard();
     for(const auto h : forces.fHeroes) {
@@ -2671,7 +2677,8 @@ void eGameBoard::setEnlistForcesRequest(const eEnlistRequest& req) {
 void eGameBoard::requestForces(const eEnlistAction& action,
                                const std::vector<eResourceType>& plunderResources,
                                const std::vector<stdsptr<eWorldCity>>& exclude,
-                               const bool onlySoldiers) {
+                               const bool onlySoldiers,
+                               const eWorldCity* const navalDestination) {
     if(mEnlistRequester) {
         const auto ppid = personPlayer();
         const auto baseCids = playerCitiesOnBoard(ppid);
@@ -2698,6 +2705,16 @@ void eGameBoard::requestForces(const eEnlistAction& action,
             f.fHeroes.clear();
             f.fAllies.clear();
             f.fAres = false;
+        }
+        if(navalDestination) {
+            for(const auto cid : cids) {
+                if(!navalDestination->waterTrade(cid)) continue;
+                for(const auto building : buildings(cid, eBuildingType::triremeWharf)) {
+                    if(building->deleteScheduled()) continue;
+                    const auto wharf = static_cast<eTriremeWharf*>(building);
+                    if(wharf->hasTrireme()) f.fTriremes.emplace_back(wharf);
+                }
+            }
         }
 
         const auto ss = f.fSoldiers;

@@ -7,6 +7,7 @@ namespace eFileFormat {
         settlerEmigrant,
         cartTarget,
         troopsRequestFix,
+        triremeExpeditions,
 
         nextVersion
     };
