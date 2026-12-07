@@ -6,6 +6,9 @@
 #include "elanguage.h"
 #include "enumbers.h"
 #include "buildings/epalace.h"
+#include "characters/actions/esickdisgruntledaction.h"
+#include "characters/eelitecitizen.h"
+#include "fileIO/efileformat.h"
 
 #include <algorithm>
 
@@ -13,6 +16,10 @@ eEliteHousing::eEliteHousing(eGameBoard& board,
                              const eCityId cid) :
     eHouseBase(board, eBuildingType::eliteHousing,
                4, 4, {6, 6, 10, 16, 20}, cid) {}
+
+eEliteHousing::~eEliteHousing() {
+    if(mPatrollingNoble) mPatrollingNoble->kill();
+}
 
 eTextureSpace eEliteHousing::getTextureSpace(
         const int tx, const int ty,
@@ -213,7 +220,24 @@ int eEliteHousing::provide(const eProvide p, const int n) {
     return add;
 }
 
+void eEliteHousing::spawnNoble() {
+    const auto roads = surroundingRoad(false, true);
+    if(roads.empty()) return;
+    const auto noble = e::make_shared<eEliteCitizen>(getBoard());
+    noble->setBothCityIds(cityId());
+    noble->changeTile(roads[eRand::rand() % roads.size()]);
+    noble->setAction(e::make_shared<eSickDisgruntledAction>(noble.get(), this));
+    mPatrollingNoble = noble.get();
+}
+
 void eEliteHousing::timeChanged(const int by) {
+    if(mPeople > 0 && !mPatrollingNoble) {
+        mNobleSpawnTime += by;
+        if(mNobleSpawnTime >= eNumbers::sPatrolerWaitTime) {
+            mNobleSpawnTime = 0;
+            spawnNoble();
+        }
+    }
     const int lupdate = 1000;
     if(mUpdateLevel > lupdate) {
         mUpdateLevel -= lupdate;
@@ -303,6 +327,12 @@ void eEliteHousing::read(eReadStream& src) {
     src >> mWine;
     src >> mArms;
     src >> mHorses;
+    if(src.formatVersion() >= eFileFormat::eliteHousingPatrols) {
+        src.readCharacter(&getBoard(), [this](eCharacter* const c) {
+            mPatrollingNoble = dynamic_cast<eEliteCitizen*>(c);
+        });
+        src >> mNobleSpawnTime;
+    }
 }
 
 void eEliteHousing::write(eWriteStream& dst) const {
@@ -311,6 +341,8 @@ void eEliteHousing::write(eWriteStream& dst) const {
     dst << mWine;
     dst << mArms;
     dst << mHorses;
+    dst.writeCharacter(mPatrollingNoble);
+    dst << mNobleSpawnTime;
 }
 
 std::string eEliteHousing::sName(const int level) {

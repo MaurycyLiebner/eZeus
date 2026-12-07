@@ -1,15 +1,15 @@
 #include "esickdisgruntledaction.h"
 
 #include "../echaracter.h"
-#include "buildings/esmallhouse.h"
+#include "buildings/ehousebase.h"
 #include "epatrolmoveaction.h"
 #include "emovearoundaction.h"
 
 eSickDisgruntledAction::eSickDisgruntledAction(eCharacter* const c,
-                                               eSmallHouse* const ch) :
-    eActionWithComeback(c, ch ? ch->centerTile() : nullptr,
+                                               eHouseBase* const house) :
+    eActionWithComeback(c, house ? house->centerTile() : nullptr,
                         eCharActionType::sickDisgruntledAction),
-    mBuilding(ch) {
+    mHouse(house) {
     setFinishOnComeback(true);
 }
 
@@ -29,7 +29,7 @@ void eSickDisgruntledAction::read(eReadStream& src) {
     eActionWithComeback::read(src);
 
     src.readBuilding(&board(), [this](eBuilding* const b) {
-        mBuilding = static_cast<eSmallHouse*>(b);
+        mHouse = dynamic_cast<eHouseBase*>(b);
     });
     src >> mGoBackNext;
 }
@@ -37,7 +37,7 @@ void eSickDisgruntledAction::read(eReadStream& src) {
 void eSickDisgruntledAction::write(eWriteStream& dst) const {
     eActionWithComeback::write(dst);
 
-    dst.writeBuilding(mBuilding);
+    dst.writeBuilding(mHouse);
     dst << mGoBackNext;
 }
 
@@ -69,5 +69,6 @@ void eSickDisgruntledAction::patrol() {
 }
 
 void eSickDisgruntledAction::goBackDecision(const stdsptr<eWalkableObject>& w) {
-    goBack(mBuilding, w);
+    if(mHouse) goBack(mHouse, w);
+    else setState(eCharacterActionState::finished);
 }
